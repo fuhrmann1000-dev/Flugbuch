@@ -120,6 +120,11 @@ management:
     endpoint:
         health:
             show-details: never
+    # A slow or unreachable SMTP server must not mark the whole app DOWN
+    # (Docker would report it unhealthy and the deploy check would fail).
+    health:
+        mail:
+            enabled: false
 
 # Always-present ADMIN account, created on startup if it doesn't exist yet
 # (see DefaultAdminSeeder). The password below is a local development/tests
