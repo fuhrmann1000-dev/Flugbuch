@@ -51,6 +51,12 @@ spring:
                     auth: ${SMTP_AUTH:false}
                     starttls:
                         enable: ${SMTP_STARTTLS:false}
+                    # SMTPS (Port 465): TLS from the first byte instead of STARTTLS.
+                    ssl:
+                        enable: ${SMTP_SSL:false}
+                    connectiontimeout: 10000
+                    timeout: 10000
+                    writetimeout: 10000
 
 # FTP access for the daily flight log CSV import (ticket #29).
 # The real values come from environment variables (see docker-compose.yml);
