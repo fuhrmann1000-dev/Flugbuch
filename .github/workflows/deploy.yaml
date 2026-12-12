@@ -54,14 +54,28 @@ jobs:
 
       - name: Server-Schlüssel prüfen
         # SSH_KNOWN_HOSTS (Ausgabe von ssh-keyscan, einmalig geprüft) schützt vor
-        # einem untergeschobenen Server.
+        # einem untergeschobenen Server. Die Fingerabdrücke sind nicht geheim und
+        # stehen zur Fehlersuche im Log: hinterlegt vs. tatsächlich vom Server.
+        env:
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          HOST: ${{ secrets.SSH_HOST }}
         run: |
           mkdir -p ~/.ssh
-          if [ -n "${{ secrets.SSH_KNOWN_HOSTS }}" ]; then
-            echo "${{ secrets.SSH_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
-          else
+          if [ "$HOST" != "$(printf '%s' "$HOST" | tr -d '[:space:]')" ]; then
+            echo "::error::SSH_HOST enthält Leerzeichen oder Zeilenumbrüche"; exit 1
+          fi
+          if [ -z "$KNOWN_HOSTS" ]; then
             echo "::warning::Secret SSH_KNOWN_HOSTS fehlt - Server-Schlüssel wird ungeprüft übernommen"
-            ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+            ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+          else
+            printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' >> ~/.ssh/known_hosts
+          fi
+          echo "Hinterlegt in SSH_KNOWN_HOSTS:"
+          ssh-keygen -lf ~/.ssh/known_hosts || echo "  (nicht lesbar - Inhalt von SSH_KNOWN_HOSTS prüfen)"
+          echo "Vom Server unter SSH_HOST gemeldet:"
+          ssh-keyscan -t ed25519 "$HOST" 2>/dev/null | ssh-keygen -lf - || echo "  (Server nicht erreichbar)"
+          if ! ssh-keygen -F "$HOST" >/dev/null; then
+            echo "::error::SSH_KNOWN_HOSTS enthält keinen Eintrag für den Rechner aus SSH_HOST (anderer Name oder andere IP?)"; exit 1
           fi
 
       - name: Dateien auf den Server übertragen
