@@ -54,9 +54,11 @@ jobs:
       - name: Compose-Konfiguration prüfen
         run: |
           cp .env.example .env
-          sed -i -e 's/^MYSQL_ROOT_PASSWORD=$/MYSQL_ROOT_PASSWORD=ci/' -e 's/^MYSQL_PASSWORD=$/MYSQL_PASSWORD=ci/' \
-                 -e 's/^JWT_SECRET=$/JWT_SECRET=ci-only-not-a-real-secret-0123456789/' -e 's/^ADMIN_PASSWORD=$/ADMIN_PASSWORD=ci/' \
-                 -e 's/^SMTP_HOST=$/SMTP_HOST=localhost/' .env
+          sed -i -e 's/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=ci/' \
+                 -e 's/^MYSQL_ROOT_PASSWORD=$/MYSQL_ROOT_PASSWORD=ci/' -e 's/^MYSQL_PASSWORD=$/MYSQL_PASSWORD=ci/' \
+                 -e 's/^JWT_SECRET=$/JWT_SECRET=ci-only-not-a-real-secret-0123456789/' -e 's/^ADMIN_PASSWORD=$/ADMIN_PASSWORD=ci/' .env
           docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
       - name: Images bauen
         run: docker compose -f docker-compose.yml -f docker-compose.prod.yml build
+      - name: nginx-Konfiguration im Frontend-Image prüfen
+        run: docker run --rm --add-host flugbuch-backend:127.0.0.1 ci-flugbuch-frontend nginx -t
