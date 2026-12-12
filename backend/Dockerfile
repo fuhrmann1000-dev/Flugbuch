@@ -21,7 +21,9 @@ COPY src ./src
 RUN mvn clean package -DskipTests -B
 
 # Layered JAR extrahieren für optimiertes Layer-Caching im Runtime-Image
-RUN java -Djarmode=layertools -jar target/*.jar extract --destination target/extracted
+# Spring Boot 4: "tools" statt des entfernten "layertools"; --launcher behält
+# das Layout mit JarLauncher bei, das die COPY-Zeilen unten erwarten.
+RUN java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination target/extracted
 
 # =============================================================
 #  Runtime Stage – nur JRE, kein Build-Tool

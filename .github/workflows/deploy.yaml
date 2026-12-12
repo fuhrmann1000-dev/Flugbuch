@@ -1,28 +1,118 @@
-name: Deploy to VPS
+name: Deploy
 
+# Wohin ausgeliefert wird:
+#   Merge auf main            -> staging     (https://flugbuch-staging.windenshelter.de)
+#   Tag v* (z. B. v1.0.0)     -> production  (https://flugbuch.windenshelter.de)
+#   "Run workflow" (manuell)  -> Ziel auswählbar
+# Beide Instanzen laufen auf demselben Server in getrennten Verzeichnissen
+# (/opt/flugbuch/<ziel>) mit eigener .env. Für "production" kann in GitHub
+# (Settings -> Environments) eine Freigabe durch einen Reviewer verlangt werden.
 on:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Ziel
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ github.event_name == 'workflow_dispatch' && inputs.target || (startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging') }}
+      url: ${{ vars.PUBLIC_URL }}
+    # Nie zwei Deployments auf dasselbe Ziel gleichzeitig.
+    concurrency:
+      group: deploy-${{ github.event_name == 'workflow_dispatch' && inputs.target || (startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging') }}
+      cancel-in-progress: false
+    env:
+      TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || (startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging') }}
+      COMPOSE: docker compose -f docker-compose.yml -f docker-compose.prod.yml
     steps:
       - name: Quellcode herunterladen
         uses: actions/checkout@v4
+
+      - name: Zielverzeichnis festlegen
+        # Environment-Variable DEPLOY_PATH überschreibt den Standard /opt/flugbuch/<ziel>.
+        env:
+          VAR_DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+        run: echo "DEPLOY_PATH=${VAR_DEPLOY_PATH:-/opt/flugbuch/$TARGET}" >> "$GITHUB_ENV"
 
       - name: SSH-Schlüssel einrichten
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
-      - name: Bekannte Hosts akzeptieren
-        run: ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+      - name: Server-Schlüssel prüfen
+        # SSH_KNOWN_HOSTS (Ausgabe von ssh-keyscan, einmalig geprüft) schützt vor
+        # einem untergeschobenen Server.
+        run: |
+          mkdir -p ~/.ssh
+          if [ -n "${{ secrets.SSH_KNOWN_HOSTS }}" ]; then
+            echo "${{ secrets.SSH_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+          else
+            echo "::warning::Secret SSH_KNOWN_HOSTS fehlt - Server-Schlüssel wird ungeprüft übernommen"
+            ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+          fi
 
-      - name: Dateien auf den vServer übertragen
-        run: rsync -avz --delete ./ ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/var/www/html/putput
+      - name: Dateien auf den Server übertragen
+        # Nur was zum Bauen und Starten gebraucht wird (erste passende Regel gilt).
+        # --delete räumt alte Dateien weg; ausgeschlossene Pfade wie .env und die
+        # Datenverzeichnisse bleiben auf dem Server unangetastet.
+        run: |
+          rsync -az --delete \
+            --exclude='/backend/target/' \
+            --exclude='/backend/import-daten/' \
+            --exclude='/backend/print-daten/' \
+            --exclude='/frontend/node_modules/' \
+            --exclude='/frontend/.angular/' \
+            --include='/backend/***' \
+            --include='/frontend/***' \
+            --include='/docker-compose.yml' \
+            --include='/docker-compose.prod.yml' \
+            --include='/.env.example' \
+            --exclude='*' \
+            ./ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${DEPLOY_PATH}/"
 
-#      - name: Server-Skripte ausführen (optional, z.B. Neuladen des Webservers)
-#        run: |
-#          ssh ${{ secrets.USERNAME }}@${{ secrets.HOST }} 'cd /var/www/mein-projekt/ && docker compose up -d'
+      - name: Container bauen und starten
+        run: |
+          ssh "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" "
+            set -e
+            cd '${DEPLOY_PATH}'
+            test -f .env || { echo '.env fehlt in ${DEPLOY_PATH} - siehe docs/deployment.md'; exit 1; }
+            grep -q '^COMPOSE_PROJECT_NAME=flugbuch-${TARGET}$' .env \
+              || { echo 'COMPOSE_PROJECT_NAME in ${DEPLOY_PATH}/.env muss flugbuch-${TARGET} sein'; exit 1; }
+            mkdir -p backend/import-daten backend/print-daten
+            ${COMPOSE} up -d --build --remove-orphans
+            docker image prune -f
+          "
+
+      - name: Prüfen, ob die Anwendung antwortet
+        # Bis zu 3 Minuten auf das Backend warten (Spring-Start + DB-Healthcheck),
+        # geprüft aus dem Frontend-Container heraus, danach die Startseite.
+        run: |
+          ssh "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" "
+            cd '${DEPLOY_PATH}'
+            for i in \$(seq 1 36); do
+              if ${COMPOSE} exec -T flugbuch-frontend wget -qO- http://flugbuch-backend:8080/actuator/health 2>/dev/null | grep -q UP; then
+                echo 'Backend ist UP'
+                ${COMPOSE} exec -T flugbuch-frontend wget -qO- http://localhost/ >/dev/null && echo 'Frontend liefert aus'
+                ${COMPOSE} ps
+                exit 0
+              fi
+              sleep 5
+            done
+            echo 'Backend wurde nicht gesund - letzte Logzeilen:'
+            ${COMPOSE} ps
+            ${COMPOSE} logs --tail=80 flugbuch-backend
+            exit 1
+          "

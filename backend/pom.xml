@@ -56,6 +56,12 @@
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
+        <!-- /actuator/health for the Docker HEALTHCHECK and the deploy workflow -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
         <!-- JWT (JSON Web Tokens) for stateless, token-based authentication -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
