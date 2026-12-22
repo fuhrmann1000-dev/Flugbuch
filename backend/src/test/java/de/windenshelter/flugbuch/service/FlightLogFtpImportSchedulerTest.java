@@ -1,9 +1,14 @@
 package de.windenshelter.flugbuch.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -12,79 +17,177 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-import de.windenshelter.flugbuch.model.StagingMainFlightLog;
+import de.windenshelter.flugbuch.configuration.ftp.FetchedFile;
 import de.windenshelter.flugbuch.configuration.ftp.FtpFileFetcher;
+import de.windenshelter.flugbuch.configuration.ftp.FtpProperties;
+import de.windenshelter.flugbuch.model.StagingMainFlightLog;
+import de.windenshelter.flugbuch.service.support.ChunkedDeduplicatingSaver;
 
 /**
- * Proves that the FTP-download step doesn't need a real FTP server to be
- * testable: {@link FtpFileFetcher} is an interface, so here it's replaced
- * with a mock that just returns a CSV file already sitting on disk, and we
- * only verify how {@link FlightLogFtpImportScheduler} reacts to that.
- * {@link MainFlightLogImportService} is also mocked, since its own parsing
- * and idempotency behaviour is already covered by
- * {@code MainFlightLogImportServiceTest} and
- * {@code MainFlightLogImportIntegrationTest}.
+ * The FTP side is mocked ({@link FtpFileFetcher} is an interface), the
+ * parser too, since {@code MainFlightLogImportServiceTest} covers it. This
+ * test is about the process: disabled on staging, empty directory is fine,
+ * retries, failure mail, and marking files processed only after success.
  */
 class FlightLogFtpImportSchedulerTest {
 
-    private static final String HEADER =
-            "Datum;Startzeit;Landezeit;Muster;Kennzeichen;Pilot;Gäste;Flugart;Startplatz;Zielplatz;Flugleiter;Geschleppter;Schlepphöhe;Betrag;Bemerkung;Fluganzahl";
-
     private final FtpFileFetcher ftpFileFetcher = mock(FtpFileFetcher.class);
-    private final MainFlightLogImportService mainFlightLogImportService = mock(MainFlightLogImportService.class);
+    private final MainFlightLogImportService importService = mock(MainFlightLogImportService.class);
+    private final FtpImportFailureMailService mailService = mock(FtpImportFailureMailService.class);
+    private final FtpProperties properties = new FtpProperties();
+    private final Clock clock = Clock.fixed(Instant.parse("2027-07-26T21:00:00Z"), ZoneId.of("Europe/Berlin"));
     private final FlightLogFtpImportScheduler scheduler =
-            new FlightLogFtpImportScheduler(ftpFileFetcher, mainFlightLogImportService);
+            new FlightLogFtpImportScheduler(ftpFileFetcher, importService, mailService, properties, clock);
 
-    private Path tempCsvFile;
+    @TempDir
+    Path tempDir;
 
-    @AfterEach
-    void cleanUp() throws IOException {
-        if (tempCsvFile != null) {
-            Files.deleteIfExists(tempCsvFile);
-        }
-    }
+    private FetchedFile file;
 
-    // Happy path: a real (temp) CSV file is "downloaded", then handed to the importer as usual.
-    @Test
-    void importDailyFlightLog_downloadsThenImportsIdempotently() throws IOException {
-        String csv = HEADER + "\n"
-                + "16.12.2025;09:30;09:58;\"ASK 21\";D-1234;\"Max Mustermann\";0;Schulung;\"EDKA\";\"EDKA\";\"Erika Musterfrau\";;;15.0;;1\n";
-        tempCsvFile = Files.createTempFile("flugbuch-test", ".csv");
-        Files.writeString(tempCsvFile, csv, StandardCharsets.UTF_8);
-
-        when(ftpFileFetcher.fetchLatestFile()).thenReturn(tempCsvFile);
-        List<StagingMainFlightLog> parsedEntries = List.of(new StagingMainFlightLog());
-        when(mainFlightLogImportService.importFromStream(any())).thenReturn(parsedEntries);
-
-        scheduler.importDailyFlightLog();
-
-        verify(mainFlightLogImportService).importIdempotent(parsedEntries);
-    }
-
-    // If the FTP download itself fails, the importer must never be called at all.
-    @Test
-    void importDailyFlightLog_downloadFails_doesNotAttemptImport() {
-        when(ftpFileFetcher.fetchLatestFile()).thenThrow(new FtpDownloadException("FTP server unreachable"));
-
-        scheduler.importDailyFlightLog();
-
-        verifyNoInteractions(mainFlightLogImportService);
+    @BeforeEach
+    void setUp() throws IOException {
+        properties.setEnabled(true);
+        properties.setHost("ftp.example.org");
+        Path local = tempDir.resolve("bericht.csv");
+        Files.writeString(local, "Datum;...\n", StandardCharsets.UTF_8);
+        file = new FetchedFile("bericht.csv", "abc", local);
     }
 
     @Test
-    void importDailyFlightLog_downloadedFileMissing_doesNotCallImportIdempotent() {
-        // fetchLatestFile "succeeds" but points at a file that isn't actually there,
-        // simulating e.g. a race condition or a disk issue after the download.
-        Path missingFile = Path.of("/tmp/this-file-does-not-exist-" + System.nanoTime() + ".csv");
-        when(ftpFileFetcher.fetchLatestFile()).thenReturn(missingFile);
+    void disabled_doesNothing() {
+        properties.setEnabled(false);
+
+        scheduler.importDailyFlightLog();
+        scheduler.retryFailedImport();
+
+        verifyNoInteractions(ftpFileFetcher, importService, mailService);
+    }
+
+    @Test
+    void emptyDirectory_isNormalAndNeverRetried() {
+        when(ftpFileFetcher.fetchNewFiles()).thenReturn(List.of());
+
+        scheduler.importDailyFlightLog();
+        scheduler.retryFailedImport();
+
+        verify(ftpFileFetcher, times(1)).fetchNewFiles();
+        verifyNoInteractions(importService, mailService);
+    }
+
+    @Test
+    void newFile_isImportedThenMarkedProcessed() {
+        List<StagingMainFlightLog> entries = List.of(new StagingMainFlightLog());
+        when(ftpFileFetcher.fetchNewFiles()).thenReturn(List.of(file));
+        when(importService.importFromStream(any())).thenReturn(entries);
+        when(importService.importIdempotent(entries)).thenReturn(new ChunkedDeduplicatingSaver.Result(3, 1));
+
+        scheduler.importDailyFlightLog();
+        scheduler.retryFailedImport();
+
+        verify(importService).importIdempotent(entries);
+        verify(ftpFileFetcher).markProcessed(file);
+        verify(ftpFileFetcher, times(1)).fetchNewFiles();
+        verifyNoInteractions(mailService);
+    }
+
+    @Test
+    void brokenFile_isNotMarkedProcessed() {
+        when(ftpFileFetcher.fetchNewFiles()).thenReturn(List.of(file));
+        when(importService.importFromStream(any())).thenThrow(new SchleppbetriebImportException("Line 2 has 3 columns"));
 
         scheduler.importDailyFlightLog();
 
-        verify(mainFlightLogImportService, never()).importIdempotent(anyList());
+        verify(ftpFileFetcher, never()).markProcessed(any());
+        verify(importService, never()).importIdempotent(anyList());
+    }
+
+    @Test
+    void missingLocalFile_countsAsFailure() {
+        FetchedFile gone = new FetchedFile("weg.csv", "x", tempDir.resolve("weg.csv"));
+        when(ftpFileFetcher.fetchNewFiles()).thenReturn(List.of(gone));
+
+        scheduler.importDailyFlightLog();
+
+        verify(ftpFileFetcher, never()).markProcessed(any());
+    }
+
+    @Test
+    void failure_isRetriedTwiceThenMailed() {
+        when(ftpFileFetcher.fetchNewFiles()).thenThrow(new FtpDownloadException("FTP server unreachable"));
+
+        scheduler.importDailyFlightLog();
+        verify(mailService, never()).sendFailure(anyString());
+        scheduler.retryFailedImport();
+        verify(mailService, never()).sendFailure(anyString());
+        scheduler.retryFailedImport();
+        scheduler.retryFailedImport(); // no fourth attempt
+
+        verify(ftpFileFetcher, times(FlightLogFtpImportScheduler.MAX_ATTEMPTS)).fetchNewFiles();
+        verify(mailService).sendFailure(contains("FTP server unreachable"));
+        verifyNoInteractions(importService);
+    }
+
+    @Test
+    void failedFileOnLastAttempt_isMailedWithFileName() {
+        when(ftpFileFetcher.fetchNewFiles()).thenReturn(List.of(file));
+        when(importService.importFromStream(any())).thenThrow(new SchleppbetriebImportException("kaputt"));
+
+        scheduler.importDailyFlightLog();
+        scheduler.retryFailedImport();
+        scheduler.retryFailedImport();
+
+        verify(mailService).sendFailure(contains("bericht.csv: kaputt"));
+    }
+
+    @Test
+    void retryWithoutFirstAttempt_doesNothing() {
+        scheduler.retryFailedImport();
+
+        verifyNoInteractions(ftpFileFetcher);
+    }
+
+    @Test
+    void runNow_returnsResultEvenWhenScheduleDisabled() {
+        properties.setEnabled(false);
+        List<StagingMainFlightLog> entries = List.of(new StagingMainFlightLog());
+        when(ftpFileFetcher.fetchNewFiles()).thenReturn(List.of(file));
+        when(importService.importFromStream(any())).thenReturn(entries);
+        when(importService.importIdempotent(entries)).thenReturn(new ChunkedDeduplicatingSaver.Result(2, 0));
+
+        FtpImportRunResult result = scheduler.runNow();
+
+        assertThat(result).isEqualTo(new FtpImportRunResult(1, 2, 0, List.of()));
+        assertThat(result.failed()).isFalse();
+    }
+
+    @Test
+    void runNow_afterFailedNight_stopsRetries() {
+        when(ftpFileFetcher.fetchNewFiles())
+                .thenThrow(new FtpDownloadException("down"))
+                .thenReturn(List.of());
+
+        scheduler.importDailyFlightLog();
+        scheduler.runNow();
+        scheduler.retryFailedImport();
+
+        verify(ftpFileFetcher, times(2)).fetchNewFiles();
+        verifyNoInteractions(mailService);
+    }
+
+    @Test
+    void runNow_withoutHost_isRejected() {
+        properties.setHost(" ");
+
+        assertThatThrownBy(scheduler::runNow).isInstanceOf(FtpDownloadException.class);
+        verifyNoInteractions(ftpFileFetcher);
     }
 }

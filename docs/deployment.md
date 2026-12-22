@@ -186,3 +186,34 @@ Alle Befehle im Verzeichnis der Instanz als `deploy`: `sudo -iu deploy`, dann `c
 | `Permission denied (publickey)` in der Action | Öffentlicher Schlüssel fehlt in `/home/deploy/.ssh/authorized_keys` oder falsches `SSH_USER` |
 | Login wird nach wenigen Versuchen für alle gesperrt | Apache gibt die Client-IP nicht weiter; `ProxyPass` muss auf `127.0.0.1` zeigen, damit nginx Apache als vertrauenswürdig erkennt |
 | `ADMIN_PASSWORD` geändert, Login geht trotzdem nicht | Wird nur bei leerer Datenbank übernommen; Passwort im Profil ändern |
+
+## Schleppkladde-Import per FTPS (nur Produktion, Ticket #69)
+
+Ablauf jeden Abend:
+
+1. **21:00** – Cottbus legt die Tagesberichte als CSV-Dateien in das FTP-Verzeichnis. An Tagen ohne Flugbetrieb ist das Verzeichnis leer.
+2. **22:00** – Das Flugbuch meldet sich per FTPS an (explizites TLS, Zertifikat und Hostname werden geprüft), listet das Verzeichnis und lädt jede `.csv`-Datei, die neu ist oder sich geändert hat.
+3. Jede Datei wird ohne Doppelungen eingelesen und erst danach in `backend/import-daten/processed-files.txt` vermerkt (Name + SHA-256). Die Kopien bleiben in `backend/import-daten/`.
+4. **22:30 und 23:30** – Nur wenn der Lauf fehlgeschlagen ist, wird er wiederholt. Schlägt auch der dritte Versuch fehl, geht eine Mail an `FTP_FAILURE_MAIL_TO`.
+5. Von Hand: `POST /api/v1/imports/ftp` (nur Admin), z. B. nach einer Störung in Cottbus.
+
+### Einrichten in `/opt/flugbuch/production/.env`
+
+```bash
+cd /opt/flugbuch/production
+read -rs -p "FTP-Passwort: " P; echo
+cat >> .env <<EOT
+FTP_ENABLED=true
+FTP_HOST=<hostname des Hosters, z. B. ddNNNNN.kasserver.com>
+FTP_USERNAME=<benutzer>
+FTP_PASSWORD=$P
+FTP_REMOTE_DIRECTORY=/
+FTP_FAILURE_MAIL_TO=<admin-adresse>
+EOT
+unset P
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d flugbuch-backend
+```
+
+- `FTP_HOST` muss der Name aus dem Zertifikat des Hosters sein, nicht die Domain. Prüfen mit: `openssl s_client -starttls ftp -connect <domain>:21 </dev/null 2>/dev/null | openssl x509 -noout -ext subjectAltName`
+- In der **Staging-`.env`** bleibt `FTP_ENABLED` leer bzw. `false`.
+- Erster Test: als Admin `POST /api/v1/imports/ftp` aufrufen und im Log `docker compose logs flugbuch-backend | grep "FTP import"` prüfen.

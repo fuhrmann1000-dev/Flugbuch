@@ -1,24 +1,26 @@
 package de.windenshelter.flugbuch.configuration.ftp;
 
-import java.nio.file.Path;
-
-import de.windenshelter.flugbuch.service.FtpDownloadException;
+import java.util.List;
 
 /**
- * Fetches the daily flight log CSV from wherever it lives (FTP today,
- * possibly FTPS/SFTP later) and saves it to the local import volume.
+ * Fetches the daily flight log reports from the Schleppkladde FTP account
+ * and stores them on the local import volume.
  *
- * Kept as an interface, separate from the real network call, specifically
- * so the scheduler that uses this can be unit-tested with a fake
- * implementation instead of a real FTP server.
+ * Kept as an interface, separate from the real network call, so the
+ * scheduler can be unit-tested with a fake instead of a real FTP server.
  */
 public interface FtpFileFetcher {
 
     /**
-     * Downloads the current flight log CSV to the local import directory
-     * and returns the path it was saved to.
+     * Lists the remote directory and downloads every matching file that has
+     * not been imported yet in exactly this version. An empty directory is
+     * normal on days without flights and yields an empty list.
      *
-     * @throws FtpDownloadException if the connection, login, or download fails
+     * @throws de.windenshelter.flugbuch.service.FtpDownloadException if the
+     *         connection, TLS handshake, login, listing or a download fails
      */
-    Path fetchLatestFile();
+    List<FetchedFile> fetchNewFiles();
+
+    /** Records a file as imported, so the same content is skipped next time. */
+    void markProcessed(FetchedFile file);
 }

@@ -3,51 +3,155 @@ package de.windenshelter.flugbuch.service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
-import java.nio.file.Path;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import de.windenshelter.flugbuch.model.StagingMainFlightLog;
+import de.windenshelter.flugbuch.configuration.ftp.FetchedFile;
 import de.windenshelter.flugbuch.configuration.ftp.FtpFileFetcher;
-import lombok.RequiredArgsConstructor;
+import de.windenshelter.flugbuch.configuration.ftp.FtpProperties;
+import de.windenshelter.flugbuch.model.StagingMainFlightLog;
+import de.windenshelter.flugbuch.service.support.ChunkedDeduplicatingSaver;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Runs daily at 22:00 - an hour after the upstream server is expected to
- * receive that day's export at 21:00, to leave some margin - and imports
- * that day's flight log CSV into the staging table (ticket #29).
+ * Imports the daily reports of the Cottbus Schleppkladde (tickets #29, #69).
  *
- * Downloading and importing are deliberately two separate steps: if the
- * import fails (e.g. the database is briefly unavailable), the CSV is
- * already saved on the local volume and the import can be retried without
- * fetching it again from the FTP server.
+ * Process:
+ * <ol>
+ *   <li>22:00 - an hour after the upstream export at 21:00 - list the FTP
+ *       directory and download every report that is new or changed.</li>
+ *   <li>An empty directory is normal on days without flights: logged, no error.</li>
+ *   <li>Each file is imported idempotently and only then marked as processed.</li>
+ *   <li>If the run fails, it is repeated at 22:30 and 23:30. After the last
+ *       failed attempt the admin gets a mail.</li>
+ * </ol>
+ * Nothing runs unless {@code ftp.enabled} is true, so staging never fetches.
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class FlightLogFtpImportScheduler {
+
+    static final int MAX_ATTEMPTS = 3;
 
     private final FtpFileFetcher ftpFileFetcher;
     private final MainFlightLogImportService mainFlightLogImportService;
+    private final FtpImportFailureMailService failureMailService;
+    private final FtpProperties ftpProperties;
+    private final Clock clock;
 
-    /** Downloads the daily CSV and imports it; logs and gives up cleanly if either step fails. */
-    @Scheduled(cron = "0 0 22 * * *")
-    public void importDailyFlightLog() {
-        Path localFile;
-        try {
-            localFile = ftpFileFetcher.fetchLatestFile();
-        } catch (FtpDownloadException e) {
-            log.error("Daily flight log FTP download failed: {}", e.getMessage(), e);
+    private LocalDate attemptDate;
+    private int attempts;
+    private boolean succeeded;
+
+    @Autowired
+    public FlightLogFtpImportScheduler(FtpFileFetcher ftpFileFetcher,
+                                       MainFlightLogImportService mainFlightLogImportService,
+                                       FtpImportFailureMailService failureMailService,
+                                       FtpProperties ftpProperties) {
+        this(ftpFileFetcher, mainFlightLogImportService, failureMailService, ftpProperties, Clock.systemDefaultZone());
+    }
+
+    FlightLogFtpImportScheduler(FtpFileFetcher ftpFileFetcher,
+                                MainFlightLogImportService mainFlightLogImportService,
+                                FtpImportFailureMailService failureMailService,
+                                FtpProperties ftpProperties,
+                                Clock clock) {
+        this.ftpFileFetcher = ftpFileFetcher;
+        this.mainFlightLogImportService = mainFlightLogImportService;
+        this.failureMailService = failureMailService;
+        this.ftpProperties = ftpProperties;
+        this.clock = clock;
+    }
+
+    /** First attempt of the day. */
+    @Scheduled(cron = "${ftp.import-cron:0 0 22 * * *}")
+    public synchronized void importDailyFlightLog() {
+        if (!ftpProperties.isEnabled()) {
+            log.debug("FTP import disabled (FTP_ENABLED is not true), skipping");
             return;
         }
+        attemptDate = LocalDate.now(clock);
+        attempts = 0;
+        succeeded = false;
+        scheduledAttempt();
+    }
 
-        try (InputStream csvContent = Files.newInputStream(localFile)) {
-            List<StagingMainFlightLog> entries = mainFlightLogImportService.importFromStream(csvContent);
-            mainFlightLogImportService.importIdempotent(entries);
-        } catch (IOException e) {
-            log.error("Could not read downloaded flight log CSV at {}: {}", localFile, e.getMessage(), e);
+    /** Repeats a failed run of the same day until {@link #MAX_ATTEMPTS} is reached. */
+    @Scheduled(cron = "${ftp.retry-cron:0 30 22,23 * * *}")
+    public synchronized void retryFailedImport() {
+        if (!ftpProperties.isEnabled() || succeeded || attempts == 0 || attempts >= MAX_ATTEMPTS
+                || !LocalDate.now(clock).equals(attemptDate)) {
+            return;
         }
+        scheduledAttempt();
+    }
+
+    /**
+     * Manual run from the data management page. Works even when the nightly
+     * schedule is disabled, but still needs the FTP access to be configured.
+     *
+     * @throws FtpDownloadException if the server cannot be reached or read
+     */
+    public synchronized FtpImportRunResult runNow() {
+        if (ftpProperties.getHost() == null || ftpProperties.getHost().isBlank()) {
+            throw new FtpDownloadException("FTP access is not configured (FTP_HOST is empty)");
+        }
+        FtpImportRunResult result = runOnce();
+        if (!result.failed() && LocalDate.now(clock).equals(attemptDate)) {
+            succeeded = true;
+        }
+        return result;
+    }
+
+    private void scheduledAttempt() {
+        attempts++;
+        String failure;
+        try {
+            FtpImportRunResult result = runOnce();
+            if (!result.failed()) {
+                succeeded = true;
+                return;
+            }
+            failure = String.join("\n", result.failures());
+        } catch (FtpDownloadException e) {
+            log.error("FTP import attempt {}/{} failed: {}", attempts, MAX_ATTEMPTS, e.getMessage(), e);
+            failure = e.getMessage();
+        }
+        if (attempts >= MAX_ATTEMPTS) {
+            failureMailService.sendFailure("Versuch " + attempts + " von " + MAX_ATTEMPTS + ":\n" + failure);
+        }
+    }
+
+    private FtpImportRunResult runOnce() {
+        List<FetchedFile> files = ftpFileFetcher.fetchNewFiles();
+        if (files.isEmpty()) {
+            log.info("FTP import: no new reports (normal on days without flights)");
+            return new FtpImportRunResult(0, 0, 0, List.of());
+        }
+
+        int stored = 0;
+        int skipped = 0;
+        List<String> failures = new ArrayList<>();
+        for (FetchedFile file : files) {
+            try (InputStream csvContent = Files.newInputStream(file.localPath())) {
+                List<StagingMainFlightLog> entries = mainFlightLogImportService.importFromStream(csvContent);
+                ChunkedDeduplicatingSaver.Result result = mainFlightLogImportService.importIdempotent(entries);
+                stored += result.stored();
+                skipped += result.skipped();
+                ftpFileFetcher.markProcessed(file);
+                log.info("FTP import of {}: {} stored, {} already known", file.remoteName(),
+                        result.stored(), result.skipped());
+            } catch (IOException | RuntimeException e) {
+                log.error("FTP import of {} failed: {}", file.remoteName(), e.getMessage(), e);
+                failures.add(file.remoteName() + ": " + e.getMessage());
+            }
+        }
+        return new FtpImportRunResult(files.size(), stored, skipped, failures);
     }
 }
