@@ -1,53 +1,87 @@
 package de.windenshelter.flugbuch.configuration.ftp;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.regex.Pattern;
 
 import org.apache.commons.net.ftp.FTPClient;
+import org.apache.commons.net.ftp.FTPFile;
 import org.apache.commons.net.ftp.FTPReply;
+import org.apache.commons.net.ftp.FTPSClient;
+import org.apache.commons.net.util.TrustManagerUtils;
 import org.springframework.stereotype.Component;
 
 import de.windenshelter.flugbuch.service.FtpDownloadException;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Plain-FTP implementation of {@link FtpFileFetcher} using Apache Commons
- * Net. If the upstream server ever turns out to speak FTPS or SFTP instead
- * of plain FTP, only this class needs to change (or be swapped for a
- * sibling implementation) — everything else depends on the
- * {@link FtpFileFetcher} interface, not on Commons Net directly.
+ * Real FTP/FTPS implementation based on Apache Commons Net (ticket #69).
+ *
+ * In secure mode it uses explicit FTPS (AUTH TLS), protects the data
+ * channel (PROT P), validates the certificate chain against the JVM trust
+ * store and checks the host name. Commons Net's own default trust manager
+ * only checks the validity dates, which is why it is replaced here.
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class CommonsNetFtpFileFetcher implements FtpFileFetcher {
 
-    private static final DateTimeFormatter LOCAL_FILE_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final DateTimeFormatter LOCAL_FILE_PREFIX = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss");
 
     private final FtpProperties ftpProperties;
 
-    /** Connects, logs in, downloads the configured remote file, then always disconnects. */
+    public CommonsNetFtpFileFetcher(FtpProperties ftpProperties) {
+        this.ftpProperties = ftpProperties;
+    }
+
     @Override
-    public Path fetchLatestFile() {
-        FTPClient ftpClient = new FTPClient();
+    public List<FetchedFile> fetchNewFiles() {
+        FTPClient ftpClient = createClient();
         try {
             connectAndLogin(ftpClient);
-            return downloadToLocalFile(ftpClient);
+            return downloadNewFiles(ftpClient);
         } catch (IOException e) {
             throw new FtpDownloadException(
-                    "Could not fetch flight log CSV from FTP server " + ftpProperties.getHost(), e);
+                    "Could not fetch flight log reports from FTP server " + ftpProperties.getHost()
+                            + ": " + e.getMessage(), e);
         } finally {
             disconnectQuietly(ftpClient);
         }
     }
 
-    /** Opens the FTP connection, logs in, and switches to passive/binary mode. */
+    @Override
+    public void markProcessed(FetchedFile file) {
+        registry().markProcessed(file.remoteName(), file.sha256());
+    }
+
+    /** Overridable so tests can hand in a mocked client. */
+    protected FTPClient createClient() {
+        if (!ftpProperties.isSecure()) {
+            return new FTPClient();
+        }
+        FTPSClient client = new FTPSClient(false);
+        try {
+            client.setTrustManager(TrustManagerUtils.getDefaultTrustManager(null));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("JVM trust store not available", e);
+        }
+        client.setEndpointCheckingEnabled(true);
+        return client;
+    }
+
     private void connectAndLogin(FTPClient ftpClient) throws IOException {
+        ftpClient.setConnectTimeout(30_000);
+        ftpClient.setDefaultTimeout(30_000);
         ftpClient.connect(ftpProperties.getHost(), ftpProperties.getPort());
         int replyCode = ftpClient.getReplyCode();
         if (!FTPReply.isPositiveCompletion(replyCode)) {
@@ -55,40 +89,88 @@ public class CommonsNetFtpFileFetcher implements FtpFileFetcher {
                     "FTP server " + ftpProperties.getHost() + " refused the connection (reply code " + replyCode + ")");
         }
 
-        boolean loggedIn = ftpClient.login(ftpProperties.getUsername(), ftpProperties.getPassword());
-        if (!loggedIn) {
+        if (!ftpClient.login(ftpProperties.getUsername(), ftpProperties.getPassword())) {
             throw new FtpDownloadException("FTP login failed for user '" + ftpProperties.getUsername() + "'");
         }
 
-        // Passive mode: the client opens the data connection instead of the
-        // server, which is what makes FTP work through NAT/firewalls in
-        // practice. Almost always what you want unless told otherwise.
+        if (ftpClient instanceof FTPSClient ftpsClient) {
+            // Encrypt the data channel too, not only the login.
+            ftpsClient.execPBSZ(0);
+            ftpsClient.execPROT("P");
+        }
+
+        // Passive mode: the client opens the data connection, which is what
+        // works through NAT and firewalls.
         ftpClient.enterLocalPassiveMode();
         ftpClient.setFileType(FTPClient.BINARY_FILE_TYPE);
     }
 
-    /** Downloads the configured remote file into the local import directory, named with today's date. */
-    private Path downloadToLocalFile(FTPClient ftpClient) throws IOException {
+    private List<FetchedFile> downloadNewFiles(FTPClient ftpClient) throws IOException {
+        String directory = ftpProperties.getRemoteDirectory();
+        FTPFile[] remoteFiles = ftpClient.listFiles(directory);
+        if (remoteFiles == null) {
+            throw new FtpDownloadException("FTP server did not list " + directory
+                    + " (reply: " + ftpClient.getReplyString().trim() + ")");
+        }
+
+        Pattern pattern = Pattern.compile(ftpProperties.getFilePattern());
+        ProcessedFileRegistry registry = registry();
         Path localDirectory = Path.of(ftpProperties.getLocalDirectory());
         Files.createDirectories(localDirectory);
 
-        String localFileName = "flugbuch_" + LocalDate.now().format(LOCAL_FILE_DATE_FORMAT) + ".csv";
-        Path localFile = localDirectory.resolve(localFileName);
-
-        try (OutputStream out = Files.newOutputStream(localFile)) {
-            boolean success = ftpClient.retrieveFile(ftpProperties.getRemoteFilePath(), out);
-            if (!success) {
-                throw new FtpDownloadException(
-                        "FTP server did not return " + ftpProperties.getRemoteFilePath()
-                                + " (reply: " + ftpClient.getReplyString().trim() + ")");
+        List<FetchedFile> fetched = new ArrayList<>();
+        for (FTPFile remoteFile : remoteFiles) {
+            if (remoteFile == null || !remoteFile.isFile() || !pattern.matcher(remoteFile.getName()).matches()) {
+                continue;
             }
+            String name = remoteFile.getName();
+            byte[] content = download(ftpClient, remotePath(directory, name));
+            String sha256 = sha256(content);
+            if (registry.isProcessed(name, sha256)) {
+                log.info("FTP report {} unchanged since last import, skipping", name);
+                continue;
+            }
+            Path localFile = localDirectory.resolve(
+                    LocalDateTime.now().format(LOCAL_FILE_PREFIX) + "_" + safeFileName(name));
+            Files.write(localFile, content);
+            log.info("Downloaded FTP report {} ({} bytes) to {}", name, content.length, localFile);
+            fetched.add(new FetchedFile(name, sha256, localFile));
         }
-
-        log.info("Downloaded flight log CSV from FTP ({}) to {}", ftpProperties.getRemoteFilePath(), localFile);
-        return localFile;
+        return fetched;
     }
 
-    /** Logs out and disconnects, only logging (not throwing) if that fails. */
+    private byte[] download(FTPClient ftpClient, String remotePath) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        if (!ftpClient.retrieveFile(remotePath, out)) {
+            throw new FtpDownloadException("FTP server did not return " + remotePath
+                    + " (reply: " + ftpClient.getReplyString().trim() + ")");
+        }
+        return out.toByteArray();
+    }
+
+    private ProcessedFileRegistry registry() {
+        return new ProcessedFileRegistry(Path.of(ftpProperties.getLocalDirectory()));
+    }
+
+    static String remotePath(String directory, String name) {
+        if (directory == null || directory.isBlank()) {
+            return name;
+        }
+        return directory.endsWith("/") ? directory + name : directory + "/" + name;
+    }
+
+    static String safeFileName(String name) {
+        return name.replaceAll("[^A-Za-z0-9._-]", "_");
+    }
+
+    static String sha256(byte[] content) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
+        }
+    }
+
     private void disconnectQuietly(FTPClient ftpClient) {
         if (ftpClient.isConnected()) {
             try {

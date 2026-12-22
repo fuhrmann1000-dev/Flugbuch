@@ -5,6 +5,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -23,6 +24,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import de.windenshelter.flugbuch.model.StagingMainFlightLog;
+import de.windenshelter.flugbuch.service.FlightLogFtpImportScheduler;
+import de.windenshelter.flugbuch.service.FtpDownloadException;
+import de.windenshelter.flugbuch.service.FtpImportRunResult;
 import de.windenshelter.flugbuch.service.MainFlightLogImportService;
 import de.windenshelter.flugbuch.service.SchleppbetriebImportException;
 import de.windenshelter.flugbuch.service.support.ChunkedDeduplicatingSaver;
@@ -45,6 +49,9 @@ class ImportControllerIntegrationTest {
 
     @MockitoBean
     private MainFlightLogImportService mainFlightLogImportService;
+
+    @MockitoBean
+    private FlightLogFtpImportScheduler flightLogFtpImportScheduler;
 
     @BeforeEach
     void setUp() {
@@ -97,5 +104,34 @@ class ImportControllerIntegrationTest {
 
         mockMvc.perform(multipart(BASE_URL + "/main-flight-log").file(csvFile()))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/imports/ftp as a normal pilot is forbidden")
+    @WithMockUser(roles = "USER")
+    void runFtpImport_asUser_returnsForbidden() throws Exception {
+        mockMvc.perform(post(BASE_URL + "/ftp")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/imports/ftp as admin returns the run result")
+    @WithMockUser(roles = "ADMIN")
+    void runFtpImport_asAdmin_returnsResult() throws Exception {
+        given(flightLogFtpImportScheduler.runNow()).willReturn(new FtpImportRunResult(1, 4, 2, List.of()));
+
+        mockMvc.perform(post(BASE_URL + "/ftp"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.files").value(1))
+                .andExpect(jsonPath("$.stored").value(4))
+                .andExpect(jsonPath("$.skipped").value(2));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/imports/ftp when the FTP server fails returns 502")
+    @WithMockUser(roles = "ADMIN")
+    void runFtpImport_serverDown_returnsBadGateway() throws Exception {
+        given(flightLogFtpImportScheduler.runNow()).willThrow(new FtpDownloadException("down"));
+
+        mockMvc.perform(post(BASE_URL + "/ftp")).andExpect(status().isBadGateway());
     }
 }

@@ -1,5 +1,9 @@
 package de.windenshelter.flugbuch.controller;
 
+import de.windenshelter.flugbuch.service.FlightLogFtpImportScheduler;
+import de.windenshelter.flugbuch.service.FtpDownloadException;
+import de.windenshelter.flugbuch.service.FtpImportRunResult;
+
 import java.io.IOException;
 import java.util.List;
 
@@ -33,6 +37,20 @@ import lombok.RequiredArgsConstructor;
 public class ImportController {
 
     private final MainFlightLogImportService mainFlightLogImportService;
+    private final FlightLogFtpImportScheduler flightLogFtpImportScheduler;
+
+    /**
+     * Starts the Schleppkladde FTP import by hand (ticket #69), e.g. after an
+     * outage at the upstream server. ADMIN only, see SecurityConfig.
+     */
+    @PostMapping("/ftp")
+    public FtpImportRunResult runFtpImport() {
+        try {
+            return flightLogFtpImportScheduler.runNow();
+        } catch (FtpDownloadException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage());
+        }
+    }
 
     /**
      * Parses and stores the uploaded CSV. There is no global exception

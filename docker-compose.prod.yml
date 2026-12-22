@@ -77,9 +77,17 @@ services:
       PASSWORD_RESET_MAIL_FROM: ${MAIL_FROM:-flugbuch@windenshelter.de}
       HELPER_CONFIRMATION_FRONTEND_URL: ${PUBLIC_URL}/helpers/confirm
       HELPER_CONFIRMATION_MAIL_FROM: ${MAIL_FROM:-flugbuch@windenshelter.de}
+      # Schleppkladde-Import (Ticket #69): nur in der Produktion FTP_ENABLED=true
+      FTP_ENABLED: ${FTP_ENABLED:-false}
       FTP_HOST: ${FTP_HOST:-}
+      FTP_PORT: ${FTP_PORT:-21}
       FTP_USERNAME: ${FTP_USERNAME:-}
       FTP_PASSWORD: ${FTP_PASSWORD:-}
+      FTP_SECURE: ${FTP_SECURE:-true}
+      FTP_REMOTE_DIRECTORY: ${FTP_REMOTE_DIRECTORY:-/}
+      FTP_FILE_PATTERN: ${FTP_FILE_PATTERN:-(?i).+\.csv}
+      FTP_FAILURE_MAIL_TO: ${FTP_FAILURE_MAIL_TO:-}
+      MAIL_FROM: ${MAIL_FROM:-flugbuch@windenshelter.de}
     ports: !reset []
 
   flugbuch-frontend:
