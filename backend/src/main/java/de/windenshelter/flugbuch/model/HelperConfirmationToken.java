@@ -1,6 +1,5 @@
 package de.windenshelter.flugbuch.model;
 
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
@@ -9,8 +8,6 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -21,6 +18,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+
 
 /**
  * A single-use, expiring token holding the data a visitor submitted through
@@ -67,16 +66,18 @@ public class HelperConfirmationToken {
     @Column(nullable = false)
     private String email;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private CompetitionType competition;
-
     private String skills;
 
+    /** Requested days per event (ticket #66), applied to the helper only on confirm. */
     @Builder.Default
     @ElementCollection
-    @CollectionTable(name = "helper_confirmation_token_days", joinColumns = @JoinColumn(name = "token_id"))
-    @Enumerated(EnumType.STRING)
-    @Column(name = "day_of_week")
-    private Set<DayOfWeek> availableDays = new HashSet<>();
+    @CollectionTable(name = "helper_confirmation_token_dates", joinColumns = @JoinColumn(name = "token_id"))
+    private Set<RequestedHelperDay> requestedDays = new HashSet<>();
+
+    /** Events this submission changes; days at other events stay untouched. */
+    @Builder.Default
+    @ElementCollection
+    @CollectionTable(name = "helper_confirmation_token_events", joinColumns = @JoinColumn(name = "token_id"))
+    @Column(name = "event_id", nullable = false)
+    private Set<Long> eventIds = new HashSet<>();
 }

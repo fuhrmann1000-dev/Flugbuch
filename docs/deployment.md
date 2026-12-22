@@ -217,3 +217,21 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d flugbuch-b
 - `FTP_HOST` muss der Name aus dem Zertifikat des Hosters sein, nicht die Domain. Prüfen mit: `openssl s_client -starttls ftp -connect <domain>:21 </dev/null 2>/dev/null | openssl x509 -noout -ext subjectAltName`
 - In der **Staging-`.env`** bleibt `FTP_ENABLED` leer bzw. `false`.
 - Erster Test: als Admin `POST /api/v1/imports/ftp` aufrufen und im Log `docker compose logs flugbuch-backend | grep "FTP import"` prüfen.
+
+## Helfer-Veranstaltungen und Rolle Organisator (Ticket #66)
+
+Ablauf:
+
+1. **Beim ersten Start** legt das Backend „Flatlands HG 2027“ (26.–30.07.2027) und „GS Flatlands Altes Lager 2027“ (02.–06.08.2027) mit Status *Offen* an, aber nur, wenn noch keine Veranstaltung existiert.
+2. **Alte Anmeldungen** (Wettbewerb HG/PG + Wochentage) werden einmalig auf diese Veranstaltungen übertragen: Jeder Wochentag wird zum passenden Datum, eine Anmeldung ohne Wochentage bekommt alle Tage. Unbestätigte alte Anmeldungen verfallen, die Betroffenen müssen das Formular neu absenden. Danach werden die alte Spalte und die alten Tabellen gelöscht. Vorher ein DB-Backup machen (siehe „Betrieb“).
+3. **Organisator einrichten:** Die Person registriert sich zuerst normal im Flugbuch. Dann vergibt ein Admin die Rolle (eine Oberfläche dafür gibt es noch nicht):
+   ```bash
+   C="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+   $C exec flugbuch-db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" flugbuch -e "
+     INSERT INTO pilot_roles (pilot_id, role_id)
+     SELECT p.id, r.id FROM pilots p JOIN roles r ON r.name = '\''ORGANIZER'\''
+     WHERE p.email = '\''<mail-adresse>'\''"'
+   ```
+   Die Rolle gilt ab der nächsten Anmeldung (neues Token).
+4. **Organisator in der App:** Helfer → „Veranstaltungen verwalten“: anlegen, Tage und Anmeldeschluss ändern, schließen, archivieren. In der Helferliste je Veranstaltung die Übersicht pro Tag und der CSV-Export.
+5. **Löschfrist:** Jede Nacht um 03:15 werden die Anmeldungen archivierter Veranstaltungen gelöscht, deren letzter Tag mehr als 6 Monate zurückliegt (`HELPER_RETENTION_MONTHS`). Dazu Helfer ohne Anmeldung und abgelaufene Bestätigungslinks.

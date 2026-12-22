@@ -4,7 +4,9 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,8 +23,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * Endpoints for the "Flatlands" competition helper sign-up (ticket #54).
  * {@code /register}, {@code /confirm} and {@code /public} are reachable
- * without a login, same as {@code /api/v1/auth/**}; only the full-detail
- * {@code GET /api/v1/helpers} is ADMIN-only. See {@code SecurityConfig} for
+ * without a login, same as {@code /api/v1/auth/**}; the full-detail listing
+ * and deleting need ORGANIZER or ADMIN (ticket #66). See {@code SecurityConfig} for
  * where that split is actually enforced.
  */
 @RestController
@@ -58,9 +60,16 @@ public class HelperController {
         return helperService.getPublicList();
     }
 
-    /** Full listing including contact details - ADMIN only. */
+    /** Full listing including contact details - ORGANIZER and ADMIN; optionally for one event. */
     @GetMapping
-    public List<HelperAdminDto> getAdminList() {
-        return helperService.getAdminList();
+    public List<HelperAdminDto> getAdminList(@RequestParam(required = false) Long eventId) {
+        return helperService.getAdminList(eventId);
+    }
+
+    /** Removes a helper with all sign-ups - ORGANIZER and ADMIN. */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        helperService.delete(id);
+        return ResponseEntity.noContent().build();
     }
 }

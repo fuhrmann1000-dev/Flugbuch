@@ -1,20 +1,21 @@
 package de.windenshelter.flugbuch.dto;
 
-import java.time.DayOfWeek;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
-import de.windenshelter.flugbuch.model.CompetitionType;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
 /**
  * Body for {@code POST /api/v1/helpers/register} - the single public
- * create-or-update form. Whether this ends up creating a new helper or
- * updating an existing one is decided later, by {@code HelperService}, based
- * on whether {@link #email} is already known - not by anything in this DTO.
+ * create-or-update form. Whether this creates a new helper or updates an
+ * existing one is decided by {@code HelperService} based on the email.
+ *
+ * {@link #events} lists the events this submission changes (ticket #66):
+ * events not listed keep the helper's days as they are.
  */
 @Data
 public class HelperRegistrationRequest {
@@ -32,11 +33,10 @@ public class HelperRegistrationRequest {
     @Email
     private String email;
 
-    @NotNull
-    private CompetitionType competition;
-
     /** Free-text list of skills, e.g. "winch driver, retrieval, radio". */
     private String skills;
 
-    private Set<DayOfWeek> availableDays = new HashSet<>();
+    @NotEmpty
+    @Valid
+    private List<HelperEventDaysDto> events = new ArrayList<>();
 }

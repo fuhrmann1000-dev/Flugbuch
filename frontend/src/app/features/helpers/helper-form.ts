@@ -1,40 +1,31 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { HelperService } from '../../core/services/helper';
+import { HelperEventService } from '../../core/services/helper-event';
 import { AuthService } from '../../core/services/auth';
 import { PilotService } from '../../core/services/pilot';
-import { ALL_DAYS_OF_WEEK, CompetitionType, DayOfWeek, HelperRegistrationRequest } from '../../core/models/helper.model';
+import {
+    HelperEvent, HelperRegistrationRequest, daysOf, fullDate, shortDate, weekdayKey,
+} from '../../core/models/helper.model';
 import { LanguageSwitcherComponent } from '../../core/layout/language-switcher/language-switcher';
 
-interface DayOption {
-    day: DayOfWeek;
-    /** Translation key, e.g. 'HELPERS.DAY_MONDAY' - resolved via the translate pipe in the template. */
-    label: string;
-    selected: boolean;
+interface EventChoice {
+    event: HelperEvent;
+    days: string[];
+    selected: Set<string>;
 }
 
 /**
- * The single public sign-up-or-edit helper form (ticket #54). Deliberately
- * NOT named/labelled "register" anywhere user-facing (file name, route,
- * titles, button text) - it is one and the same form for a brand-new helper
- * and for editing an already-known one, so calling it "sign up" alone would
- * be misleading for the edit case. No login required - reachable from the
- * public helper list. Submitting it never saves anything directly: the
- * backend emails a confirmation link and only applies the data once that
- * link is clicked (see HelperConfirmComponent). Whether the email turns out
- * to belong to a new or an already-known helper is entirely the backend's
- * decision - this form looks the same either way.
+ * The single public sign-up-or-edit helper form (tickets #54, #66). The
+ * visitor sees every event open for sign-up and ticks the days per event.
+ * Nothing is saved directly: the backend emails a confirmation link first.
  *
- * Logged-in pilots (reached via the in-app Helpers list, see
- * HelpersListComponent) get their name/phone/email prefilled from their
- * Flugbuch profile - a pure convenience, purely client-side: it saves
- * retyping data the app already has, but the submitted email is still what
- * decides create-vs-update on the backend, and the change still has to be
- * confirmed by clicking the emailed link either way.
+ * Only events with at least one ticked day are sent, so a later submission
+ * for a second event keeps the days already confirmed for the first one.
  */
 @Component({
     selector: 'app-helper-form',
@@ -48,12 +39,10 @@ export class HelperFormComponent implements OnInit {
     public lastName = '';
     public phone = '';
     public email = '';
-    public competition: CompetitionType | null = null;
     public skills = '';
 
-    public readonly dayOptions = signal<DayOption[]>(
-        ALL_DAYS_OF_WEEK.map(day => ({ day, label: `HELPERS.DAY_${day}`, selected: false }))
-    );
+    public readonly choices = signal<EventChoice[]>([]);
+    public readonly eventsLoading = signal(true);
 
     public isLoading = signal(false);
     public hasError = signal(false);
@@ -62,18 +51,35 @@ export class HelperFormComponent implements OnInit {
 
     public readonly isLoggedIn = signal(false);
 
+    public readonly weekdayKey = weekdayKey;
+    public readonly shortDate = shortDate;
+    public readonly fullDate = fullDate;
+
     private readonly helperService = inject(HelperService);
+    private readonly helperEventService = inject(HelperEventService);
     private readonly authService = inject(AuthService);
     private readonly pilotService = inject(PilotService);
 
     public ngOnInit(): void {
+        this.helperEventService.getOpen().subscribe({
+            next: events => {
+                this.choices.set(events.map(event => ({
+                    event, days: daysOf(event.firstDay, event.lastDay), selected: new Set<string>(),
+                })));
+                this.eventsLoading.set(false);
+            },
+            error: () => {
+                this.eventsLoading.set(false);
+                this.hasError.set(true);
+                this.errorMsg = 'HELPERS.EVENTS_FAILED';
+            }
+        });
+
         this.isLoggedIn.set(this.authService.isLoggedIn());
         if (!this.isLoggedIn()) {
             return;
         }
-
-        // Best-effort: if the profile fails to load, the pilot just types
-        // their details in by hand like anyone else - not worth an error banner.
+        // Best-effort prefill from the pilot profile.
         this.pilotService.getMyProfile().subscribe({
             next: profile => {
                 this.firstName = profile.firstName ?? '';
@@ -85,29 +91,39 @@ export class HelperFormComponent implements OnInit {
         });
     }
 
-    /** True once every day is selected - flips the button to "clear all" instead of "mark all". */
-    public readonly allDaysSelected = computed(() => this.dayOptions().every(d => d.selected));
-
-    /**
-     * One click marks every day available; once all seven are already
-     * selected, the same button clears them all instead - so unmarking
-     * everything doesn't require seven individual clicks either.
-     */
-    public toggleAllDays(): void {
-        const selectAll = !this.allDaysSelected();
-        this.dayOptions.update(days => days.map(d => ({ ...d, selected: selectAll })));
+    public isSelected(choice: EventChoice, day: string): boolean {
+        return choice.selected.has(day);
     }
 
-    public toggleDay(day: DayOption): void {
-        this.dayOptions.update(days =>
-            days.map(d => d.day === day.day ? { ...d, selected: !d.selected } : d)
-        );
+    public allSelected(choice: EventChoice): boolean {
+        return choice.days.every(d => choice.selected.has(d));
+    }
+
+    public toggleDay(choice: EventChoice, day: string): void {
+        if (choice.selected.has(day)) {
+            choice.selected.delete(day);
+        } else {
+            choice.selected.add(day);
+        }
+        this.choices.update(list => [...list]);
+    }
+
+    public toggleAll(choice: EventChoice): void {
+        if (this.allSelected(choice)) {
+            choice.selected.clear();
+        } else {
+            choice.days.forEach(d => choice.selected.add(d));
+        }
+        this.choices.update(list => [...list]);
     }
 
     public submit(): void {
-        if (!this.competition) {
+        const events = this.choices()
+            .filter(c => c.selected.size > 0)
+            .map(c => ({ eventId: c.event.id, dates: c.days.filter(d => c.selected.has(d)) }));
+        if (events.length === 0) {
             this.hasError.set(true);
-            this.errorMsg = 'HELPERS.COMPETITION_REQUIRED';
+            this.errorMsg = 'HELPERS.DAYS_REQUIRED';
             return;
         }
 
@@ -116,9 +132,8 @@ export class HelperFormComponent implements OnInit {
             lastName: this.lastName,
             phone: this.phone,
             email: this.email,
-            competition: this.competition,
             skills: this.skills,
-            availableDays: this.dayOptions().filter(d => d.selected).map(d => d.day),
+            events,
         };
 
         this.isLoading.set(true);
@@ -132,7 +147,8 @@ export class HelperFormComponent implements OnInit {
             error: (error: HttpErrorResponse) => {
                 this.isLoading.set(false);
                 this.hasError.set(true);
-                this.errorMsg = error.status === 429 ? 'COMMON.RATE_LIMITED' : 'HELPERS.FORM_FAILED';
+                this.errorMsg = error.status === 429 ? 'COMMON.RATE_LIMITED'
+                    : error.status === 400 ? 'HELPERS.FORM_INVALID' : 'HELPERS.FORM_FAILED';
             }
         });
     }

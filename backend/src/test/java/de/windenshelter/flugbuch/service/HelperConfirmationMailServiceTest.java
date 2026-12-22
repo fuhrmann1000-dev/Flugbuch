@@ -9,7 +9,6 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import de.windenshelter.flugbuch.configuration.mail.HelperConfirmationProperties;
-import de.windenshelter.flugbuch.model.CompetitionType;
 import de.windenshelter.flugbuch.model.HelperConfirmationToken;
 
 /**
@@ -37,7 +36,6 @@ class HelperConfirmationMailServiceTest {
                 .lastName("Musterfrau")
                 .phone("0123456789")
                 .email("erika.musterfrau@edpu.de")
-                .competition(CompetitionType.PG)
                 .skills("radio, retrieval")
                 .build();
     }

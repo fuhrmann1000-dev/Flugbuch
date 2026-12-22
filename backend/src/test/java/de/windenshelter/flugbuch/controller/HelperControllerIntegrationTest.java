@@ -3,13 +3,12 @@ package de.windenshelter.flugbuch.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.DayOfWeek;
 import java.util.List;
-import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,7 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import de.windenshelter.flugbuch.dto.HelperAdminDto;
 import de.windenshelter.flugbuch.dto.HelperPublicDto;
 import de.windenshelter.flugbuch.dto.HelperRegistrationRequest;
-import de.windenshelter.flugbuch.model.CompetitionType;
+import de.windenshelter.flugbuch.dto.HelperEventDaysDto;
 import de.windenshelter.flugbuch.service.HelperService;
 
 /**
@@ -64,9 +63,9 @@ class HelperControllerIntegrationTest {
         request.setLastName("Musterfrau");
         request.setPhone("0123456789");
         request.setEmail("erika.musterfrau@edpu.de");
-        request.setCompetition(CompetitionType.PG);
         request.setSkills("radio, retrieval");
-        request.setAvailableDays(Set.of(DayOfWeek.SATURDAY));
+        // Dates are checked by the (mocked) service; an empty list keeps the JSON free of LocalDate.
+        request.setEvents(List.of(HelperEventDaysDto.builder().eventId(1L).dates(List.of()).build()));
         return request;
     }
 
@@ -126,9 +125,44 @@ class HelperControllerIntegrationTest {
     @DisplayName("GET /api/v1/helpers with an ADMIN pilot succeeds")
     @WithMockUser(roles = "ADMIN")
     void getAdminList_withAdminUser_returnsOk() throws Exception {
-        given(helperService.getAdminList()).willReturn(List.of(new HelperAdminDto()));
+        given(helperService.getAdminList(null)).willReturn(List.of(new HelperAdminDto()));
 
         mockMvc.perform(get(BASE_URL))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/helpers?eventId=… as ORGANIZER succeeds")
+    @WithMockUser(roles = "ORGANIZER")
+    void getAdminList_asOrganizer_returnsOk() throws Exception {
+        given(helperService.getAdminList(7L)).willReturn(List.of(new HelperAdminDto()));
+
+        mockMvc.perform(get(BASE_URL).param("eventId", "7"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/helpers/register without any event is rejected")
+    void register_withoutEvents_returnsBadRequest() throws Exception {
+        HelperRegistrationRequest request = sampleRequest();
+        request.setEvents(List.of());
+
+        mockMvc.perform(post(BASE_URL + "/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("DELETE /api/v1/helpers/{id}: USER forbidden, ORGANIZER allowed")
+    @WithMockUser(roles = "USER")
+    void delete_asUser_returnsForbidden() throws Exception {
+        mockMvc.perform(delete(BASE_URL + "/3")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ORGANIZER")
+    void delete_asOrganizer_returnsNoContent() throws Exception {
+        mockMvc.perform(delete(BASE_URL + "/3")).andExpect(status().isNoContent());
     }
 }

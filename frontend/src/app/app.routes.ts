@@ -99,6 +99,12 @@ export const routes: Routes = [
                     .then(c => c.HelpersListComponent)
             },
             {
+                // Organizer page for helper events (ticket #66); access enforced by the backend.
+                path: 'helpers/events',
+                loadComponent: () => import('./features/helper-events/helper-events')
+                    .then(c => c.HelperEventsComponent)
+            },
+            {
                 path: 'profile',
                 loadComponent: () => import('./features/profile/profile')
                     .then(c => c.ProfileComponent)
