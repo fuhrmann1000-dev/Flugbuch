@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
@@ -69,7 +70,11 @@ public class CommonsNetFtpFileFetcher implements FtpFileFetcher {
             return new FTPClient();
         }
         FTPSClient client = new FTPSClient(false);
-        client.setTrustManager(TrustManagerUtils.getDefaultTrustManager(null));
+        try {
+            client.setTrustManager(TrustManagerUtils.getDefaultTrustManager(null));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("JVM trust store not available", e);
+        }
         client.setEndpointCheckingEnabled(true);
         return client;
     }
