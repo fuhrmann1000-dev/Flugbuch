@@ -1,0 +1,104 @@
+<div class="pl-page">
+
+    <div class="pl-header">
+        <div>
+            <nav class="pl-breadcrumb"><span>{{ 'COMMON.DASHBOARD_BREADCRUMB' | translate }}</span><span
+                    class="sep">›</span><a routerLink="/helpers/list">{{ 'NAV.HELPERS' | translate }}</a><span
+                    class="sep">›</span><span class="active">{{ 'HELPERS.EVENTS_TITLE' | translate }}</span></nav>
+            <h1 class="pl-title">{{ 'HELPERS.EVENTS_TITLE' | translate }}</h1>
+        </div>
+    </div>
+
+    @if (!isOrganizer()) {
+    <div class="pl-card">
+        <p class="pl-empty">{{ 'HELPERS.EVENTS_FORBIDDEN' | translate }}</p>
+    </div>
+    } @else {
+
+    <p class="pl-sub">{{ 'HELPERS.EVENTS_SUBTITLE' | translate }}</p>
+
+    <div class="pl-card">
+        <h2 class="ha-section-title">{{ (editingId == null ? 'HELPERS.EVENT_NEW' : 'HELPERS.EVENT_EDIT') | translate }}</h2>
+        @if (errorMsg()) {
+        <p class="ha-error">⚠ {{ errorMsg()! | translate }}</p>
+        }
+        <div class="he-form">
+            <label class="he-field he-wide">
+                <span>{{ 'HELPERS.EVENT_NAME' | translate }}</span>
+                <input class="pl-search" type="text" [(ngModel)]="form.name" name="name"
+                    placeholder="Flatlands HG 2027" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'HELPERS.EVENT_FIRST_DAY' | translate }}</span>
+                <input class="pl-search" type="date" [(ngModel)]="form.firstDay" name="firstDay" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'HELPERS.EVENT_LAST_DAY' | translate }}</span>
+                <input class="pl-search" type="date" [(ngModel)]="form.lastDay" name="lastDay" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'HELPERS.EVENT_DEADLINE' | translate }}</span>
+                <input class="pl-search" type="date" [(ngModel)]="form.registrationDeadline" name="deadline" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'HELPERS.EVENT_STATUS' | translate }}</span>
+                <select class="pl-search" [(ngModel)]="form.status" name="status">
+                    @for (status of statuses; track status) {
+                    <option [ngValue]="status">{{ ('HELPERS.STATUS_' + status) | translate }}</option>
+                    }
+                </select>
+            </label>
+            <label class="he-field he-wide">
+                <span>{{ 'HELPERS.EVENT_DESCRIPTION' | translate }}</span>
+                <textarea class="pl-search" rows="2" [(ngModel)]="form.description" name="description"></textarea>
+            </label>
+        </div>
+        <div class="ha-actions">
+            <button type="button" class="btn btn-primary" (click)="save()" [disabled]="isSaving()">
+                {{ 'HELPERS.EVENT_SAVE' | translate }}</button>
+            @if (editingId != null) {
+            <button type="button" class="btn" (click)="cancel()">{{ 'HELPERS.EVENT_CANCEL' | translate }}</button>
+            }
+        </div>
+        <p class="pl-sub">{{ 'HELPERS.EVENT_HINT' | translate }}</p>
+    </div>
+
+    <div class="pl-card">
+        <div class="pl-scroll">
+            <table class="pl-table">
+                <thead>
+                    <tr>
+                        <th>{{ 'HELPERS.EVENT_NAME' | translate }}</th>
+                        <th>{{ 'HELPERS.EVENT_PERIOD' | translate }}</th>
+                        <th>{{ 'HELPERS.EVENT_DEADLINE' | translate }}</th>
+                        <th class="center">{{ 'HELPERS.EVENT_STATUS' | translate }}</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (event of events(); track event.id) {
+                    <tr class="pl-row">
+                        <td class="pl-name">{{ event.name }}</td>
+                        <td class="mono">{{ fullDate(event.firstDay) }} – {{ fullDate(event.lastDay) }}</td>
+                        <td class="mono">{{ event.registrationDeadline ? fullDate(event.registrationDeadline) : '–' }}</td>
+                        <td class="center"><span class="pl-license">{{ ('HELPERS.STATUS_' + event.status) | translate
+                                }}</span></td>
+                        <td>
+                            <div class="ha-actions">
+                                <button type="button" class="btn" (click)="edit(event)">✎</button>
+                                <button type="button" class="ha-delete" (click)="remove(event)">✕</button>
+                            </div>
+                        </td>
+                    </tr>
+                    }
+                    @empty {
+                    <tr>
+                        <td colspan="5" class="pl-empty">{{ 'HELPERS.EVENTS_EMPTY' | translate }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    }
+</div>

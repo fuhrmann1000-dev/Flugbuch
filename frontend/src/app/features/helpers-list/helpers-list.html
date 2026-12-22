@@ -4,14 +4,31 @@
         <div>
             <nav class="pl-breadcrumb"><span>{{ 'COMMON.DASHBOARD_BREADCRUMB' | translate }}</span><span
                     class="sep">›</span><span class="active">{{ 'NAV.HELPERS' | translate }}</span></nav>
-            <h1 class="pl-title">{{ (isAdmin() ? 'HELPERS.ADMIN_TITLE' : 'HELPERS.LIST_TITLE') | translate }}</h1>
+            <h1 class="pl-title">{{ (isOrganizer() ? 'HELPERS.ADMIN_TITLE' : 'HELPERS.LIST_TITLE') | translate }}</h1>
         </div>
-        <a class="btn btn-primary" routerLink="/helpers/form">＋ {{ 'HELPERS.FORM_LINK' | translate }}</a>
+        <div class="ha-actions">
+            @if (isOrganizer()) {
+            <a class="btn" routerLink="/helpers/events">{{ 'HELPERS.EVENTS_MANAGE' | translate }}</a>
+            }
+            <a class="btn btn-primary" routerLink="/helpers/form">＋ {{ 'HELPERS.FORM_LINK' | translate }}</a>
+        </div>
     </div>
 
-    <p class="pl-sub">{{ (isAdmin() ? 'HELPERS.ADMIN_SUBTITLE' : 'HELPERS.LIST_SUBTITLE') | translate }}</p>
+    <p class="pl-sub">{{ (isOrganizer() ? 'HELPERS.ADMIN_SUBTITLE' : 'HELPERS.LIST_SUBTITLE') | translate }}</p>
 
     <div class="pl-toolbar">
+        @if (isOrganizer()) {
+        <select class="pl-search ha-event-select" [(ngModel)]="selectedEventId" (ngModelChange)="loadSelected()"
+            name="event">
+            <option [ngValue]="null">{{ 'HELPERS.ALL_EVENTS' | translate }}</option>
+            @for (event of events(); track event.id) {
+            <option [ngValue]="event.id">{{ event.name }} ({{ ('HELPERS.STATUS_' + event.status) | translate }})</option>
+            }
+        </select>
+        @if (selectedEventId != null) {
+        <button type="button" class="btn" (click)="exportCsv()">⇩ {{ 'HELPERS.EXPORT_CSV' | translate }}</button>
+        }
+        }
         <div class="pl-search-wrap">
             <span class="pl-search-icon">⌕</span>
             <input type="text" class="pl-search" [placeholder]="'COMMON.SEARCH_PLACEHOLDER' | translate"
@@ -23,8 +40,36 @@
     <div class="pl-card">
         <p class="pl-empty">{{ 'HELPERS.ADMIN_LOAD_ERROR' | translate }}</p>
     </div>
-    } @else if (isAdmin()) {
-    <!-- Full contact details - ADMIN only, see HelpersListComponent's doc comment. -->
+    } @else if (isOrganizer()) {
+
+    @if (coverage().length > 0) {
+    <!-- Per-day overview: gaps are visible at a glance (ticket #66). -->
+    <div class="pl-card">
+        <h2 class="ha-section-title">{{ 'HELPERS.COVERAGE_TITLE' | translate }}</h2>
+        <div class="pl-scroll">
+            <table class="pl-table">
+                <thead>
+                    <tr>
+                        <th>{{ 'HELPERS.DAY' | translate }}</th>
+                        <th class="center">{{ 'HELPERS.HELPER_COUNT' | translate }}</th>
+                        <th>{{ 'HELPERS.WHO' | translate }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (day of coverage(); track day.date) {
+                    <tr class="pl-row" [class.ha-gap]="day.helperCount === 0">
+                        <td class="mono">{{ weekdayKey(day.date) | translate }} {{ fullDate(day.date) }}</td>
+                        <td class="center"><span class="pl-license">{{ day.helperCount }}</span></td>
+                        <td>{{ day.helpers.join(', ') }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    }
+
+    <!-- Full contact details - ORGANIZER and ADMIN only. -->
     <div class="pl-card">
         <div class="pl-scroll">
             <table class="pl-table">
@@ -33,9 +78,9 @@
                         <th>{{ 'PILOTS.TABLE_NAME' | translate }}</th>
                         <th>{{ 'HELPERS.TABLE_PHONE' | translate }}</th>
                         <th>{{ 'HELPERS.TABLE_EMAIL' | translate }}</th>
-                        <th class="center">{{ 'HELPERS.COMPETITION' | translate }}</th>
                         <th>{{ 'HELPERS.SKILLS' | translate }}</th>
                         <th>{{ 'HELPERS.AVAILABLE_DAYS' | translate }}</th>
+                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -49,23 +94,30 @@
                         </td>
                         <td class="mono">{{ helper.phone }}</td>
                         <td class="pl-email">{{ helper.email }}</td>
-                        <td class="center"><span class="pl-license">{{ helper.competition }}</span></td>
                         <td>{{ helper.skills }}</td>
                         <td>
+                            @for (ev of helper.events; track ev.eventId) {
                             <div class="ha-days-pills">
-                                @for (day of allDays; track day) {
-                                <span class="ha-day-pill" [class.ha-day-pill-active]="isAvailable(helper, day)"
-                                    [title]="('HELPERS.DAY_' + day) | translate">
-                                    {{ ('HELPERS.DAY_SHORT_' + day) | translate }}
-                                </span>
+                                @if (selectedEventId == null) {
+                                <span class="pl-license">{{ ev.eventName }}</span>
+                                }
+                                @for (day of ev.dates; track day) {
+                                <span class="ha-day-pill ha-day-pill-active">{{ weekdayKey(day) | translate }} {{
+                                    shortDate(day) }}</span>
                                 }
                             </div>
+                            }
+                        </td>
+                        <td>
+                            <button type="button" class="ha-delete" (click)="deleteHelper(helper)"
+                                [title]="'HELPERS.DELETE' | translate">✕</button>
                         </td>
                     </tr>
                     }
                     @empty {
                     <tr>
-                        <td colspan="6" class="pl-empty">{{ 'HELPERS.ADMIN_EMPTY' | translate }}</td>
+                        <td colspan="6" class="pl-empty">{{ (isLoading() ? 'HELPERS.LOADING' : 'HELPERS.ADMIN_EMPTY') |
+                            translate }}</td>
                     </tr>
                     }
                 </tbody>
@@ -73,20 +125,19 @@
         </div>
     </div>
     } @else {
-    <!-- Reduced view - same fields as the public listing, see HelpersPublicComponent. -->
+    <!-- Reduced view - same fields as the public listing. -->
     <div class="pl-card">
         <div class="pl-scroll">
             <table class="pl-table">
                 <thead>
                     <tr>
                         <th>{{ 'COMMON.FIRST_NAME' | translate }}</th>
-                        <th class="center">{{ 'HELPERS.COMPETITION' | translate }}</th>
                         <th>{{ 'HELPERS.SKILLS' | translate }}</th>
                         <th>{{ 'HELPERS.AVAILABLE_DAYS' | translate }}</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @for (helper of filteredPublic; track helper.firstName + helper.competition) {
+                    @for (helper of filteredPublic; track $index) {
                     <tr class="pl-row">
                         <td>
                             <div class="pl-avatar-row">
@@ -94,23 +145,24 @@
                                 <div class="pl-name">{{ helper.firstName }}</div>
                             </div>
                         </td>
-                        <td class="center"><span class="pl-license">{{ helper.competition }}</span></td>
                         <td>{{ helper.skills }}</td>
                         <td>
+                            @for (ev of helper.events; track ev.eventId) {
                             <div class="ha-days-pills">
-                                @for (day of allDays; track day) {
-                                <span class="ha-day-pill" [class.ha-day-pill-active]="isAvailable(helper, day)"
-                                    [title]="('HELPERS.DAY_' + day) | translate">
-                                    {{ ('HELPERS.DAY_SHORT_' + day) | translate }}
-                                </span>
+                                <span class="pl-license">{{ ev.eventName }}</span>
+                                @for (day of ev.dates; track day) {
+                                <span class="ha-day-pill ha-day-pill-active">{{ weekdayKey(day) | translate }} {{
+                                    shortDate(day) }}</span>
                                 }
                             </div>
+                            }
                         </td>
                     </tr>
                     }
                     @empty {
                     <tr>
-                        <td colspan="4" class="pl-empty">{{ 'HELPERS.LIST_EMPTY' | translate }}</td>
+                        <td colspan="3" class="pl-empty">{{ (isLoading() ? 'HELPERS.LOADING' : 'HELPERS.LIST_EMPTY') |
+                            translate }}</td>
                     </tr>
                     }
                 </tbody>

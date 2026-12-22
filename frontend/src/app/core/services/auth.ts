@@ -102,6 +102,23 @@ export class AuthService {
     }
   }
 
+  /**
+   * True for ORGANIZER or ADMIN (ticket #66): may manage helper events and
+   * see full helper details. Display only - the backend enforces access.
+   */
+  public isOrganizer(): boolean {
+    const token = this.getToken();
+    if (!token) {
+      return false;
+    }
+    try {
+      const roles: string[] = this.decodePayload(token).roles ?? [];
+      return roles.includes('ROLE_ADMIN') || roles.includes('ROLE_ORGANIZER');
+    } catch {
+      return false;
+    }
+  }
+
   private decodePayload(token: string): any {
     const payloadSegment = token.split('.')[1];
     const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');

@@ -34,32 +34,34 @@
             <thead>
                 <tr>
                     <th>{{ 'COMMON.FIRST_NAME' | translate }}</th>
-                    <th>{{ 'HELPERS.COMPETITION' | translate }}</th>
                     <th>{{ 'HELPERS.SKILLS' | translate }}</th>
                     <th>{{ 'HELPERS.AVAILABLE_DAYS' | translate }}</th>
                 </tr>
             </thead>
             <tbody>
-                @for (helper of helpers(); track helper.firstName + helper.competition) {
+                @for (helper of helpers(); track $index) {
                 <tr>
                     <td>{{ helper.firstName }}</td>
-                    <td><span class="hlp-competition-badge">{{ helper.competition }}</span></td>
                     <td>{{ helper.skills }}</td>
                     <td>
-                        <div class="hlp-days-pills">
-                            @for (day of allDays; track day) {
-                            <span class="hlp-day-pill" [class.hlp-day-pill-active]="isAvailable(helper, day)"
-                                [title]="('HELPERS.DAY_' + day) | translate">
-                                {{ ('HELPERS.DAY_SHORT_' + day) | translate }}
-                            </span>
-                            }
+                        @for (ev of helper.events; track ev.eventId) {
+                        <div class="hlp-event-days">
+                            <span class="hlp-competition-badge">{{ ev.eventName }}</span>
+                            <div class="hlp-days-pills">
+                                @for (day of ev.dates; track day) {
+                                <span class="hlp-day-pill hlp-day-pill-active">
+                                    {{ weekdayKey(day) | translate }} {{ shortDate(day) }}
+                                </span>
+                                }
+                            </div>
                         </div>
+                        }
                     </td>
                 </tr>
                 }
                 @empty {
                 <tr>
-                    <td colspan="4" class="hlp-empty">{{ 'HELPERS.LIST_EMPTY' | translate }}</td>
+                    <td colspan="3" class="hlp-empty">{{ 'HELPERS.LIST_EMPTY' | translate }}</td>
                 </tr>
                 }
             </tbody>

@@ -272,3 +272,57 @@
         color: #34d399;
     }
 }
+
+// Ticket #66: event selection, coverage, delete
+.ha-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ha-event-select {
+    max-width: 360px;
+}
+
+.ha-section-title {
+    font-size: 0.95rem;
+    margin: 0 0 10px;
+    opacity: 0.85;
+}
+
+.ha-gap td {
+    color: #f87171;
+}
+
+.ha-delete {
+    background: transparent;
+    border: 1px solid rgba(248, 113, 113, 0.5);
+    color: #f87171;
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 2px 8px;
+}
+
+// Helper events page (ticket #66)
+.he-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.he-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.8rem;
+}
+
+.he-wide {
+    grid-column: 1 / -1;
+}
+
+.ha-error {
+    color: #f87171;
+    margin: 0 0 10px;
+}

@@ -2,20 +2,19 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HelperService } from '../../core/services/helper';
+import { HelperEventService } from '../../core/services/helper-event';
 import { AuthService } from '../../core/services/auth';
-import { ALL_DAYS_OF_WEEK, DayOfWeek, HelperAdminDto, HelperPublicDto } from '../../core/models/helper.model';
+import {
+    HelperAdminDto, HelperDayCoverage, HelperEvent, HelperPublicDto, fullDate, shortDate, weekdayKey,
+} from '../../core/models/helper.model';
 
 /**
- * In-app helper listing (ticket #54), reachable from the sidebar by every
- * logged-in pilot - not ADMIN-only. Which data it shows scales with role:
- * ADMIN pilots get the full contact details (GET /api/v1/helpers, backend-
- * enforced ADMIN-only - see SecurityConfig), everyone else sees the same
- * reduced view as the public listing (GET /api/v1/helpers/public). Either
- * way there's a link to the shared sign-up-or-edit form, so a pilot who is
- * ALSO a competition helper doesn't have to leave the app and hunt for the
- * public page to register or update their own helper details.
+ * In-app helper listing (tickets #54, #66) for every logged-in pilot.
+ * Organizers and admins pick an event and get the per-day overview (how many
+ * helpers, who, which skills), the full contact list, CSV export and delete.
+ * Everyone else sees the same reduced view as the public listing.
  */
 @Component({
     selector: 'app-helpers-list',
@@ -25,40 +24,94 @@ import { ALL_DAYS_OF_WEEK, DayOfWeek, HelperAdminDto, HelperPublicDto } from '..
     styleUrls: ['./helpers-list.scss'],
 })
 export class HelpersListComponent implements OnInit {
-    public readonly allDays = ALL_DAYS_OF_WEEK;
-    public readonly isAdmin = signal(false);
+    public readonly isOrganizer = signal(false);
+    public readonly events = signal<HelperEvent[]>([]);
+    public selectedEventId: number | null = null;
+    public readonly coverage = signal<HelperDayCoverage[]>([]);
     public readonly adminHelpers = signal<HelperAdminDto[]>([]);
     public readonly publicHelpers = signal<HelperPublicDto[]>([]);
     public readonly isLoading = signal(true);
     public readonly hasError = signal(false);
     public searchTerm = '';
 
+    public readonly weekdayKey = weekdayKey;
+    public readonly shortDate = shortDate;
+    public readonly fullDate = fullDate;
+
     private readonly helperService = inject(HelperService);
+    private readonly helperEventService = inject(HelperEventService);
     private readonly authService = inject(AuthService);
+    private readonly translate = inject(TranslateService);
 
     public ngOnInit(): void {
-        const admin = this.authService.isAdmin();
-        this.isAdmin.set(admin);
+        const organizer = this.authService.isOrganizer();
+        this.isOrganizer.set(organizer);
 
-        const request$ = admin ? this.helperService.getAdminList() : this.helperService.getPublicList();
-        request$.subscribe({
-            next: helpers => {
-                if (admin) {
-                    this.adminHelpers.set(helpers as HelperAdminDto[]);
-                } else {
-                    this.publicHelpers.set(helpers as HelperPublicDto[]);
-                }
-                this.isLoading.set(false);
+        if (!organizer) {
+            this.helperService.getPublicList().subscribe({
+                next: helpers => {
+                    this.publicHelpers.set(helpers);
+                    this.isLoading.set(false);
+                },
+                error: () => this.fail()
+            });
+            return;
+        }
+
+        this.helperEventService.getAll().subscribe({
+            next: events => {
+                this.events.set(events);
+                const preferred = events.find(e => e.status === 'OPEN') ?? events[0];
+                this.selectedEventId = preferred?.id ?? null;
+                this.loadSelected();
             },
-            error: () => {
-                this.hasError.set(true);
-                this.isLoading.set(false);
-            }
+            error: () => this.fail()
         });
     }
 
-    public isAvailable(helper: HelperAdminDto | HelperPublicDto, day: DayOfWeek): boolean {
-        return helper.availableDays.includes(day);
+    public loadSelected(): void {
+        this.isLoading.set(true);
+        this.helperService.getAdminList(this.selectedEventId).subscribe({
+            next: helpers => {
+                this.adminHelpers.set(helpers);
+                this.isLoading.set(false);
+            },
+            error: () => this.fail()
+        });
+        if (this.selectedEventId == null) {
+            this.coverage.set([]);
+            return;
+        }
+        this.helperEventService.coverage(this.selectedEventId).subscribe({
+            next: coverage => this.coverage.set(coverage),
+            error: () => this.coverage.set([])
+        });
+    }
+
+    public exportCsv(): void {
+        const event = this.events().find(e => e.id === this.selectedEventId);
+        if (!event) {
+            return;
+        }
+        this.helperEventService.exportCsv(event.id).subscribe(blob => {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Helfer ${event.name}.csv`.replace(/[^\p{L}\p{N} ._-]/gu, '');
+            link.click();
+            URL.revokeObjectURL(url);
+        });
+    }
+
+    public deleteHelper(helper: HelperAdminDto): void {
+        const question = this.translate.instant('HELPERS.DELETE_CONFIRM', { name: `${helper.firstName} ${helper.lastName}` });
+        if (!window.confirm(question)) {
+            return;
+        }
+        this.helperService.delete(helper.id).subscribe({
+            next: () => this.loadSelected(),
+            error: () => this.hasError.set(true)
+        });
     }
 
     public get filteredAdmin(): HelperAdminDto[] {
@@ -81,5 +134,10 @@ export class HelpersListComponent implements OnInit {
         return this.publicHelpers().filter(h =>
             h.firstName.toLowerCase().includes(term) || h.skills?.toLowerCase().includes(term)
         );
+    }
+
+    private fail(): void {
+        this.hasError.set(true);
+        this.isLoading.set(false);
     }
 }
