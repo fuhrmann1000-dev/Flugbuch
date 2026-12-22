@@ -38,7 +38,8 @@
     "PROFILE": "Profil",
     "PILOT_ROLE": "Pilot",
     "LOGOUT": "Abmelden",
-    "HELPERS": "Helfer"
+    "HELPERS": "Helfer",
+    "CONNECTIONS": "Verbindungen"
   },
   "LOGIN": {
     "TITLE": "Willkommen zurück",
@@ -331,5 +332,43 @@
     "STATUS_OPEN": "Offen",
     "STATUS_CLOSED": "Geschlossen",
     "STATUS_ARCHIVED": "Archiviert"
+  },
+  "CONNECTIONS": {
+    "TITLE": "Verbindungen",
+    "SUBTITLE": "Zugänge zum FTP-Server der Schleppkladde und zum Mailserver. Gespeicherte Werte gelten sofort und ersetzen die Server-Konfiguration (.env). Passwörter werden verschlüsselt gespeichert und nie angezeigt.",
+    "FORBIDDEN": "Diese Seite ist nur für Administratoren.",
+    "LOAD_FAILED": "Einstellungen konnten nicht geladen werden.",
+    "SOURCE_DATABASE": "Quelle: in der App gespeichert",
+    "SOURCE_ENVIRONMENT": "Quelle: Server-Konfiguration (.env)",
+    "NO_ENCRYPTION_KEY": "Auf dem Server fehlt SETTINGS_ENCRYPTION_KEY – Passwörter können nicht gespeichert werden.",
+    "FTP_TITLE": "FTP-Import der Schleppkladde",
+    "FTP_ENABLED": "Täglicher Abruf aktiv (22:00, Wiederholung 22:30 und 23:30)",
+    "FTP_SECURE": "Verschlüsselt (FTPS)",
+    "FTP_DIRECTORY": "Verzeichnis",
+    "FTP_PATTERN": "Dateimuster (regulärer Ausdruck)",
+    "FTP_FAILURE_MAIL": "Fehler-Mail an",
+    "FTP_TEST": "FTP testen",
+    "FTP_HINT": "„FTP testen“ meldet sich an und zählt die passenden Dateien, ohne etwas zu importieren. Bei FTPS muss der Hostname zum Zertifikat passen (bei All-Inkl z. B. ddNNNNN.kasserver.com statt der Domain).",
+    "MAIL_TITLE": "Mailversand",
+    "MAIL_SECURITY": "Verschlüsselung",
+    "MAIL_NONE": "Keine (nur intern)",
+    "MAIL_AUTH": "Anmeldung erforderlich",
+    "MAIL_FROM": "Absender (optional, gilt für alle Mails)",
+    "MAIL_TEST": "Testmail senden",
+    "TEST_RECIPIENT": "Empfänger der Testmail",
+    "TEST_RECIPIENT_REQUIRED": "Bitte eine gültige Empfängeradresse eingeben.",
+    "HOST": "Server",
+    "PORT": "Port",
+    "USERNAME": "Benutzer",
+    "PASSWORD": "Passwort",
+    "PASSWORD_KEEP": "•••••• gesetzt – leer lassen, um es zu behalten",
+    "PASSWORD_NONE": "nicht gesetzt",
+    "SAVE": "Speichern",
+    "SAVED": "Gespeichert.",
+    "SAVE_FAILED": "Speichern fehlgeschlagen.",
+    "INVALID": "Eingaben ungültig: Server fehlt, Port oder Dateimuster stimmt nicht, oder SSL und STARTTLS sind gleichzeitig gewählt.",
+    "TEST_FAILED": "Test konnte nicht ausgeführt werden.",
+    "RESET": "Auf Server-Konfiguration zurücksetzen",
+    "RESET_CONFIRM": "Die in der App gespeicherten Werte löschen und wieder die Server-Konfiguration (.env) verwenden?"
   }
 }

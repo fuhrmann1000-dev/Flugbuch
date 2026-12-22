@@ -99,6 +99,12 @@ export const routes: Routes = [
                     .then(c => c.HelpersListComponent)
             },
             {
+                // FTP and mail settings (ticket #74), admins only; access enforced by the backend.
+                path: 'admin/connections',
+                loadComponent: () => import('./features/admin-connections/admin-connections')
+                    .then(c => c.AdminConnectionsComponent)
+            },
+            {
                 // Organizer page for helper events (ticket #66); access enforced by the backend.
                 path: 'helpers/events',
                 loadComponent: () => import('./features/helper-events/helper-events')
