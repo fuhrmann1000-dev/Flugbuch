@@ -21,6 +21,7 @@ import de.windenshelter.flugbuch.service.MainFlightLogImportService;
 import de.windenshelter.flugbuch.service.SchleppbetriebImportException;
 import de.windenshelter.flugbuch.service.support.ChunkedDeduplicatingSaver;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Manual CSV upload for the main flight log, replacing the legacy
@@ -31,6 +32,7 @@ import lombok.RequiredArgsConstructor;
  * {@code FlightLogFtpImportScheduler}), so re-uploading an already-imported
  * file is harmless - duplicates are silently skipped, not double-stored.
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/imports")
 @RequiredArgsConstructor
@@ -48,6 +50,7 @@ public class ImportController {
         try {
             return flightLogFtpImportScheduler.runNow();
         } catch (FtpDownloadException e) {
+            log.warn("Manual FTP import failed: {}", e.getMessage(), e);
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage());
         }
     }

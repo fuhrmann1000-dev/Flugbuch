@@ -103,6 +103,8 @@ public class FlightLogFtpImportScheduler {
             throw new FtpDownloadException("FTP access is not configured (FTP_HOST is empty)");
         }
         FtpImportRunResult result = runOnce();
+        log.info("Manual FTP import: {} files, {} stored, {} known, {} failed",
+                result.files(), result.stored(), result.skipped(), result.failures().size());
         if (!result.failed() && LocalDate.now(clock).equals(attemptDate)) {
             succeeded = true;
         }
