@@ -145,3 +145,8 @@ management:
 admin:
     username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD:admin-local-dev-only-change-in-production}
+
+# Helper sign-ups (ticket #66): how long after the last day of an archived
+# event the personal data is kept before the nightly job deletes it.
+helper:
+    retention-months: ${HELPER_RETENTION_MONTHS:6}
