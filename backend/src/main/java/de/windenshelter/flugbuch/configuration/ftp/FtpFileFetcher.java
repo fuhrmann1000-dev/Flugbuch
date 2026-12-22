@@ -21,6 +21,14 @@ public interface FtpFileFetcher {
      */
     List<FetchedFile> fetchNewFiles();
 
+    /**
+     * Logs in and lists the directory without downloading or importing anything.
+     *
+     * @return number of files matching the file pattern
+     * @throws de.windenshelter.flugbuch.service.FtpDownloadException with a readable reason
+     */
+    int testConnection();
+
     /** Records a file as imported, so the same content is skipped next time. */
     void markProcessed(FetchedFile file);
 }

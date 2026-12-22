@@ -38,34 +38,52 @@ public class CommonsNetFtpFileFetcher implements FtpFileFetcher {
 
     private static final DateTimeFormatter LOCAL_FILE_PREFIX = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss");
 
-    private final FtpProperties ftpProperties;
+    private final FtpSettingsProvider settingsProvider;
 
-    public CommonsNetFtpFileFetcher(FtpProperties ftpProperties) {
-        this.ftpProperties = ftpProperties;
+    public CommonsNetFtpFileFetcher(FtpSettingsProvider settingsProvider) {
+        this.settingsProvider = settingsProvider;
     }
 
     @Override
     public List<FetchedFile> fetchNewFiles() {
-        FTPClient ftpClient = createClient();
+        FtpProperties ftpProperties = settingsProvider.current();
+        FTPClient ftpClient = createClient(ftpProperties);
         try {
-            connectAndLogin(ftpClient);
-            return downloadNewFiles(ftpClient);
+            connectAndLogin(ftpClient, ftpProperties);
+            return downloadNewFiles(ftpClient, ftpProperties);
         } catch (IOException e) {
             throw new FtpDownloadException(
                     "Could not fetch flight log reports from FTP server " + ftpProperties.getHost()
                             + ": " + e.getMessage(), e);
         } finally {
-            disconnectQuietly(ftpClient);
+            disconnectQuietly(ftpClient, ftpProperties);
+        }
+    }
+
+    @Override
+    public int testConnection() {
+        FtpProperties ftpProperties = settingsProvider.current();
+        if (ftpProperties.getHost() == null || ftpProperties.getHost().isBlank()) {
+            throw new FtpDownloadException("No FTP host configured");
+        }
+        FTPClient ftpClient = createClient(ftpProperties);
+        try {
+            connectAndLogin(ftpClient, ftpProperties);
+            return matchingFiles(ftpClient, ftpProperties).size();
+        } catch (IOException e) {
+            throw new FtpDownloadException("FTP server " + ftpProperties.getHost() + ": " + e.getMessage(), e);
+        } finally {
+            disconnectQuietly(ftpClient, ftpProperties);
         }
     }
 
     @Override
     public void markProcessed(FetchedFile file) {
-        registry().markProcessed(file.remoteName(), file.sha256());
+        registry(settingsProvider.current()).markProcessed(file.remoteName(), file.sha256());
     }
 
     /** Overridable so tests can hand in a mocked client. */
-    protected FTPClient createClient() {
+    protected FTPClient createClient(FtpProperties ftpProperties) {
         if (!ftpProperties.isSecure()) {
             return new FTPClient();
         }
@@ -79,7 +97,7 @@ public class CommonsNetFtpFileFetcher implements FtpFileFetcher {
         return client;
     }
 
-    private void connectAndLogin(FTPClient ftpClient) throws IOException {
+    private void connectAndLogin(FTPClient ftpClient, FtpProperties ftpProperties) throws IOException {
         ftpClient.setConnectTimeout(30_000);
         ftpClient.setDefaultTimeout(30_000);
         ftpClient.connect(ftpProperties.getHost(), ftpProperties.getPort());
@@ -105,24 +123,32 @@ public class CommonsNetFtpFileFetcher implements FtpFileFetcher {
         ftpClient.setFileType(FTPClient.BINARY_FILE_TYPE);
     }
 
-    private List<FetchedFile> downloadNewFiles(FTPClient ftpClient) throws IOException {
+    private List<FTPFile> matchingFiles(FTPClient ftpClient, FtpProperties ftpProperties) throws IOException {
         String directory = ftpProperties.getRemoteDirectory();
         FTPFile[] remoteFiles = ftpClient.listFiles(directory);
         if (remoteFiles == null) {
             throw new FtpDownloadException("FTP server did not list " + directory
                     + " (reply: " + ftpClient.getReplyString().trim() + ")");
         }
-
         Pattern pattern = Pattern.compile(ftpProperties.getFilePattern());
-        ProcessedFileRegistry registry = registry();
+        List<FTPFile> matching = new ArrayList<>();
+        for (FTPFile remoteFile : remoteFiles) {
+            if (remoteFile != null && remoteFile.isFile() && pattern.matcher(remoteFile.getName()).matches()) {
+                matching.add(remoteFile);
+            }
+        }
+        return matching;
+    }
+
+    private List<FetchedFile> downloadNewFiles(FTPClient ftpClient, FtpProperties ftpProperties) throws IOException {
+        String directory = ftpProperties.getRemoteDirectory();
+        List<FTPFile> remoteFiles = matchingFiles(ftpClient, ftpProperties);
+        ProcessedFileRegistry registry = registry(ftpProperties);
         Path localDirectory = Path.of(ftpProperties.getLocalDirectory());
         Files.createDirectories(localDirectory);
 
         List<FetchedFile> fetched = new ArrayList<>();
         for (FTPFile remoteFile : remoteFiles) {
-            if (remoteFile == null || !remoteFile.isFile() || !pattern.matcher(remoteFile.getName()).matches()) {
-                continue;
-            }
             String name = remoteFile.getName();
             byte[] content = download(ftpClient, remotePath(directory, name));
             String sha256 = sha256(content);
@@ -148,7 +174,7 @@ public class CommonsNetFtpFileFetcher implements FtpFileFetcher {
         return out.toByteArray();
     }
 
-    private ProcessedFileRegistry registry() {
+    private static ProcessedFileRegistry registry(FtpProperties ftpProperties) {
         return new ProcessedFileRegistry(Path.of(ftpProperties.getLocalDirectory()));
     }
 
@@ -171,7 +197,7 @@ public class CommonsNetFtpFileFetcher implements FtpFileFetcher {
         }
     }
 
-    private void disconnectQuietly(FTPClient ftpClient) {
+    private void disconnectQuietly(FTPClient ftpClient, FtpProperties ftpProperties) {
         if (ftpClient.isConnected()) {
             try {
                 ftpClient.logout();

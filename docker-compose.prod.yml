@@ -88,6 +88,8 @@ services:
       FTP_FILE_PATTERN: ${FTP_FILE_PATTERN:-(?i).+\.csv}
       FTP_FAILURE_MAIL_TO: ${FTP_FAILURE_MAIL_TO:-}
       MAIL_FROM: ${MAIL_FROM:-flugbuch@windenshelter.de}
+      # Schlüssel für die in der App gespeicherten Passwörter (Ticket #74)
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
     ports: !reset []
 
   flugbuch-frontend:
