@@ -11,7 +11,7 @@ class ProductionSecretsGuardTest {
 
     @Test
     void acceptsRealSecrets() {
-        ProductionSecretsGuard guard = new ProductionSecretsGuard(STRONG_SECRET, "S3cure-Admin!", "db-Pa55word");
+        ProductionSecretsGuard guard = new ProductionSecretsGuard(STRONG_SECRET, "S3cure-Admin!", "db-Pa55word", "");
 
         assertThat(guard.findProblems()).isEmpty();
     }
@@ -21,19 +21,21 @@ class ProductionSecretsGuardTest {
         ProductionSecretsGuard guard = new ProductionSecretsGuard(
                 "local-dev-only-secret-do-not-use-in-production-9f3a7c1e",
                 "admin-local-dev-only-change-in-production",
-                "flugbuch_password");
+                "flugbuch_password",
+                "local-dev-only-settings-key");
 
-        assertThat(guard.findProblems()).hasSize(3);
+        assertThat(guard.findProblems()).hasSize(4);
         assertThatThrownBy(guard::verify)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("JWT_SECRET")
                 .hasMessageContaining("ADMIN_PASSWORD")
-                .hasMessageContaining("SPRING_DATASOURCE_PASSWORD");
+                .hasMessageContaining("SPRING_DATASOURCE_PASSWORD")
+                .hasMessageContaining("SETTINGS_ENCRYPTION_KEY");
     }
 
     @Test
     void rejectsShortJwtSecret() {
-        ProductionSecretsGuard guard = new ProductionSecretsGuard("zu-kurz", "S3cure-Admin!", "db-Pa55word");
+        ProductionSecretsGuard guard = new ProductionSecretsGuard("zu-kurz", "S3cure-Admin!", "db-Pa55word", "");
 
         assertThat(guard.findProblems()).singleElement().asString().contains("JWT_SECRET");
     }

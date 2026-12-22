@@ -38,7 +38,8 @@
     "PROFILE": "Profile",
     "PILOT_ROLE": "Pilot",
     "LOGOUT": "Log out",
-    "HELPERS": "Helpers"
+    "HELPERS": "Helpers",
+    "CONNECTIONS": "Connections"
   },
   "LOGIN": {
     "TITLE": "Welcome back",
@@ -331,5 +332,43 @@
     "STATUS_OPEN": "Open",
     "STATUS_CLOSED": "Closed",
     "STATUS_ARCHIVED": "Archived"
+  },
+  "CONNECTIONS": {
+    "TITLE": "Connections",
+    "SUBTITLE": "Access to the Schleppkladde FTP server and the mail server. Saved values apply at once and replace the server configuration (.env). Passwords are stored encrypted and never shown.",
+    "FORBIDDEN": "This page is for administrators only.",
+    "LOAD_FAILED": "Settings could not be loaded.",
+    "SOURCE_DATABASE": "Source: saved in the app",
+    "SOURCE_ENVIRONMENT": "Source: server configuration (.env)",
+    "NO_ENCRYPTION_KEY": "SETTINGS_ENCRYPTION_KEY is missing on the server – passwords cannot be saved.",
+    "FTP_TITLE": "Schleppkladde FTP import",
+    "FTP_ENABLED": "Daily fetch active (22:00, retries 22:30 and 23:30)",
+    "FTP_SECURE": "Encrypted (FTPS)",
+    "FTP_DIRECTORY": "Directory",
+    "FTP_PATTERN": "File pattern (regular expression)",
+    "FTP_FAILURE_MAIL": "Failure mail to",
+    "FTP_TEST": "Test FTP",
+    "FTP_HINT": "“Test FTP” logs in and counts the matching files without importing anything. With FTPS the host name must match the certificate (at All-Inkl e.g. ddNNNNN.kasserver.com instead of the domain).",
+    "MAIL_TITLE": "Outgoing mail",
+    "MAIL_SECURITY": "Encryption",
+    "MAIL_NONE": "None (internal only)",
+    "MAIL_AUTH": "Login required",
+    "MAIL_FROM": "Sender (optional, applies to all mails)",
+    "MAIL_TEST": "Send test mail",
+    "TEST_RECIPIENT": "Test mail recipient",
+    "TEST_RECIPIENT_REQUIRED": "Please enter a valid recipient address.",
+    "HOST": "Server",
+    "PORT": "Port",
+    "USERNAME": "User",
+    "PASSWORD": "Password",
+    "PASSWORD_KEEP": "•••••• set – leave empty to keep it",
+    "PASSWORD_NONE": "not set",
+    "SAVE": "Save",
+    "SAVED": "Saved.",
+    "SAVE_FAILED": "Saving failed.",
+    "INVALID": "Invalid input: server missing, port or file pattern wrong, or SSL and STARTTLS chosen together.",
+    "TEST_FAILED": "The test could not be run.",
+    "RESET": "Reset to server configuration",
+    "RESET_CONFIRM": "Delete the values saved in the app and use the server configuration (.env) again?"
   }
 }

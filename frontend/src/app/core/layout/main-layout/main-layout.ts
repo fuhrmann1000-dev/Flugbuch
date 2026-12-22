@@ -52,9 +52,12 @@ export class MainLayoutComponent implements OnInit {
    * shows (full contact details vs. the same reduced view as the public
    * listing) scales with role instead; see HelpersListComponent.
    */
-  public readonly navItems = computed<NavItem[]>(() =>
-    [...this.baseNavItems, { label: 'NAV.HELPERS', icon: 'users', route: '/helpers/list' }]
-  );
+  public readonly navItems = computed<NavItem[]>(() => [
+    ...this.baseNavItems,
+    { label: 'NAV.HELPERS', icon: 'users', route: '/helpers/list' },
+    // Connection settings (FTP, mail) - admins only (ticket #74); the backend enforces it.
+    ...(this.authService.isAdmin() ? [{ label: 'NAV.CONNECTIONS', icon: 'settings', route: '/admin/connections' }] : []),
+  ]);
 
   public ngOnInit(): void {
     // Triggers the initial load into PilotService.currentProfile (see there);

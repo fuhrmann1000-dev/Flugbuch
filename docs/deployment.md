@@ -235,3 +235,19 @@ Ablauf:
    Die Rolle gilt ab der nächsten Anmeldung (neues Token).
 4. **Organisator in der App:** Helfer → „Veranstaltungen verwalten“: anlegen, Tage und Anmeldeschluss ändern, schließen, archivieren. In der Helferliste je Veranstaltung die Übersicht pro Tag und der CSV-Export.
 5. **Löschfrist:** Jede Nacht um 03:15 werden die Anmeldungen archivierter Veranstaltungen gelöscht, deren letzter Tag mehr als 6 Monate zurückliegt (`HELPER_RETENTION_MONTHS`). Dazu Helfer ohne Anmeldung und abgelaufene Bestätigungslinks.
+
+## Verbindungen: FTP und Mail in der App pflegen (Ticket #74)
+
+Ablauf:
+
+1. **Einmalig auf dem Server** einen Schlüssel für die Passwörter erzeugen und in die `.env` der Produktion eintragen. Danach **nie mehr ändern**, sonst sind die gespeicherten Passwörter unlesbar:
+   ```bash
+   cd /opt/flugbuch/production
+   echo "SETTINGS_ENCRYPTION_KEY=$(openssl rand -base64 32)" | sudo tee -a .env >/dev/null
+   ```
+   Den Schlüssel zusätzlich sicher aufbewahren (z. B. Passwortmanager). Danach neu deployen oder `up -d flugbuch-backend`.
+2. **In der App** als Admin: Navigation → **Verbindungen**.
+   - FTP: Server (bei All-Inkl `ddNNNNN.kasserver.com`), Benutzer, Passwort, „Täglicher Abruf aktiv“ → Speichern → **FTP testen**.
+   - Mail: Server, Verschlüsselung, Benutzer, Passwort, Absender → Speichern → **Testmail senden**.
+3. Werte aus der App gehen vor die `.env`. „Auf Server-Konfiguration zurücksetzen“ löscht sie wieder. Beim ersten Speichern ohne Passworteingabe wird das Passwort aus der `.env` übernommen und verschlüsselt.
+4. Ohne `SETTINGS_ENCRYPTION_KEY` startet die App normal, verweigert aber das Speichern von Passwörtern. Die Seite zeigt dann einen Hinweis.

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -14,12 +15,18 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import de.windenshelter.flugbuch.configuration.ftp.FtpProperties;
+import de.windenshelter.flugbuch.configuration.ftp.FtpSettingsProvider;
 
 class FtpImportFailureMailServiceTest {
 
     private final JavaMailSender mailSender = mock(JavaMailSender.class);
     private final FtpProperties properties = new FtpProperties();
-    private final FtpImportFailureMailService service = new FtpImportFailureMailService(mailSender, properties);
+    private final FtpSettingsProvider provider = mock(FtpSettingsProvider.class);
+    private final FtpImportFailureMailService service = new FtpImportFailureMailService(mailSender, provider);
+
+    {
+        when(provider.current()).thenReturn(properties);
+    }
 
     @Test
     void sendsMailWithDetails() {

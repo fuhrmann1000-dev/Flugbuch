@@ -1,0 +1,21 @@
+// Connection settings page (ticket #74); layout classes come from helpers-list.scss.
+.ac-source {
+    font-size: 0.8rem;
+    opacity: 0.7;
+    margin: 0 0 10px;
+}
+
+.ac-check {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.ac-ok {
+    color: #4ade80;
+    margin: 0 0 10px;
+}
+
+.ac-recipient {
+    max-width: 260px;
+}

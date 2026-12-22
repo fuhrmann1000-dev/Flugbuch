@@ -1,0 +1,148 @@
+<div class="pl-page">
+
+    <div class="pl-header">
+        <div>
+            <nav class="pl-breadcrumb"><span>{{ 'COMMON.DASHBOARD_BREADCRUMB' | translate }}</span><span
+                    class="sep">›</span><span class="active">{{ 'NAV.CONNECTIONS' | translate }}</span></nav>
+            <h1 class="pl-title">{{ 'CONNECTIONS.TITLE' | translate }}</h1>
+        </div>
+    </div>
+
+    @if (!isAdmin()) {
+    <div class="pl-card">
+        <p class="pl-empty">{{ 'CONNECTIONS.FORBIDDEN' | translate }}</p>
+    </div>
+    } @else {
+    <p class="pl-sub">{{ 'CONNECTIONS.SUBTITLE' | translate }}</p>
+
+    <!-- ── FTP import of the Schleppkladde ── -->
+    <div class="pl-card">
+        <h2 class="ha-section-title">{{ 'CONNECTIONS.FTP_TITLE' | translate }}</h2>
+        @if (ftp(); as s) {
+        <p class="ac-source">
+            {{ ('CONNECTIONS.SOURCE_' + s.source) | translate }}
+            @if (s.updatedAt) { · {{ s.updatedAt | date:'dd.MM.yyyy HH:mm' }} · {{ s.updatedBy }} }
+        </p>
+        @if (!s.encryptionAvailable) {
+        <p class="ha-error">⚠ {{ 'CONNECTIONS.NO_ENCRYPTION_KEY' | translate }}</p>
+        }
+        }
+        <div class="he-form">
+            <label class="he-field he-wide ac-check">
+                <input type="checkbox" [(ngModel)]="ftpForm.enabled" name="ftpEnabled" />
+                <span>{{ 'CONNECTIONS.FTP_ENABLED' | translate }}</span>
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.HOST' | translate }}</span>
+                <input class="pl-search" [(ngModel)]="ftpForm.host" name="ftpHost" placeholder="ddNNNNN.kasserver.com" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.PORT' | translate }}</span>
+                <input class="pl-search" type="number" [(ngModel)]="ftpForm.port" name="ftpPort" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.USERNAME' | translate }}</span>
+                <input class="pl-search" [(ngModel)]="ftpForm.username" name="ftpUser" autocomplete="off" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.PASSWORD' | translate }}</span>
+                <input class="pl-search" type="password" [(ngModel)]="ftpForm.password" name="ftpPassword"
+                    autocomplete="new-password"
+                    [placeholder]="(ftp()?.passwordSet ? 'CONNECTIONS.PASSWORD_KEEP' : 'CONNECTIONS.PASSWORD_NONE') | translate" />
+            </label>
+            <label class="he-field ac-check">
+                <input type="checkbox" [(ngModel)]="ftpForm.secure" name="ftpSecure" />
+                <span>{{ 'CONNECTIONS.FTP_SECURE' | translate }}</span>
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.FTP_DIRECTORY' | translate }}</span>
+                <input class="pl-search" [(ngModel)]="ftpForm.remoteDirectory" name="ftpDir" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.FTP_PATTERN' | translate }}</span>
+                <input class="pl-search mono" [(ngModel)]="ftpForm.filePattern" name="ftpPattern" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.FTP_FAILURE_MAIL' | translate }}</span>
+                <input class="pl-search" type="email" [(ngModel)]="ftpForm.failureMailTo" name="ftpMail" />
+            </label>
+        </div>
+        @if (ftpMessage(); as m) {
+        <p [class.ac-ok]="m.ok" [class.ha-error]="!m.ok">{{ m.ok ? '✓' : '⚠' }} {{ m.message }}</p>
+        }
+        <div class="ha-actions">
+            <button type="button" class="btn btn-primary" (click)="saveFtp()" [disabled]="ftpBusy()">
+                {{ 'CONNECTIONS.SAVE' | translate }}</button>
+            <button type="button" class="btn" (click)="testFtp()" [disabled]="ftpBusy()">
+                {{ 'CONNECTIONS.FTP_TEST' | translate }}</button>
+            @if (ftp()?.source === 'DATABASE') {
+            <button type="button" class="btn" (click)="resetFtp()">{{ 'CONNECTIONS.RESET' | translate }}</button>
+            }
+        </div>
+        <p class="pl-sub">{{ 'CONNECTIONS.FTP_HINT' | translate }}</p>
+    </div>
+
+    <!-- ── Outgoing mail ── -->
+    <div class="pl-card">
+        <h2 class="ha-section-title">{{ 'CONNECTIONS.MAIL_TITLE' | translate }}</h2>
+        @if (mail(); as s) {
+        <p class="ac-source">
+            {{ ('CONNECTIONS.SOURCE_' + s.source) | translate }}
+            @if (s.updatedAt) { · {{ s.updatedAt | date:'dd.MM.yyyy HH:mm' }} · {{ s.updatedBy }} }
+        </p>
+        }
+        <div class="he-form">
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.HOST' | translate }}</span>
+                <input class="pl-search" [(ngModel)]="mailForm.host" name="mailHost" placeholder="smtp.ionos.de" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.MAIL_SECURITY' | translate }}</span>
+                <select class="pl-search" [(ngModel)]="mailSecurity" (ngModelChange)="onSecurityChange()"
+                    name="mailSecurity">
+                    <option value="STARTTLS">STARTTLS (587)</option>
+                    <option value="SSL">SSL/TLS (465)</option>
+                    <option value="NONE">{{ 'CONNECTIONS.MAIL_NONE' | translate }}</option>
+                </select>
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.PORT' | translate }}</span>
+                <input class="pl-search" type="number" [(ngModel)]="mailForm.port" name="mailPort" />
+            </label>
+            <label class="he-field ac-check">
+                <input type="checkbox" [(ngModel)]="mailForm.auth" name="mailAuth" />
+                <span>{{ 'CONNECTIONS.MAIL_AUTH' | translate }}</span>
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.USERNAME' | translate }}</span>
+                <input class="pl-search" [(ngModel)]="mailForm.username" name="mailUser" autocomplete="off" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.PASSWORD' | translate }}</span>
+                <input class="pl-search" type="password" [(ngModel)]="mailForm.password" name="mailPassword"
+                    autocomplete="new-password"
+                    [placeholder]="(mail()?.passwordSet ? 'CONNECTIONS.PASSWORD_KEEP' : 'CONNECTIONS.PASSWORD_NONE') | translate" />
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.MAIL_FROM' | translate }}</span>
+                <input class="pl-search" type="email" [(ngModel)]="mailForm.fromAddress" name="mailFrom"
+                    placeholder="flugbuch@windenshelter.de" />
+            </label>
+        </div>
+        @if (mailMessage(); as m) {
+        <p [class.ac-ok]="m.ok" [class.ha-error]="!m.ok">{{ m.ok ? '✓' : '⚠' }} {{ m.message }}</p>
+        }
+        <div class="ha-actions">
+            <button type="button" class="btn btn-primary" (click)="saveMail()" [disabled]="mailBusy()">
+                {{ 'CONNECTIONS.SAVE' | translate }}</button>
+            <input class="pl-search ac-recipient" type="email" [(ngModel)]="testRecipient" name="testRecipient"
+                [placeholder]="'CONNECTIONS.TEST_RECIPIENT' | translate" />
+            <button type="button" class="btn" (click)="testMail()" [disabled]="mailBusy() || !testRecipient">
+                {{ 'CONNECTIONS.MAIL_TEST' | translate }}</button>
+            @if (mail()?.source === 'DATABASE') {
+            <button type="button" class="btn" (click)="resetMail()">{{ 'CONNECTIONS.RESET' | translate }}</button>
+            }
+        </div>
+    </div>
+    }
+</div>

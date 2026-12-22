@@ -150,3 +150,9 @@ admin:
 # event the personal data is kept before the nightly job deletes it.
 helper:
     retention-months: ${HELPER_RETENTION_MONTHS:6}
+
+# Key for the passwords the admin stores in the app (ticket #74). Any string;
+# losing or changing it makes stored passwords unreadable. Production passes
+# SETTINGS_ENCRYPTION_KEY; without it no password can be saved in the app.
+settings:
+    encryption-key: ${SETTINGS_ENCRYPTION_KEY:local-dev-only-settings-key}

@@ -6,6 +6,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
 import de.windenshelter.flugbuch.configuration.ftp.FtpProperties;
+import de.windenshelter.flugbuch.configuration.ftp.FtpSettingsProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -16,9 +17,10 @@ import lombok.extern.slf4j.Slf4j;
 public class FtpImportFailureMailService {
 
     private final JavaMailSender mailSender;
-    private final FtpProperties ftpProperties;
+    private final FtpSettingsProvider settingsProvider;
 
     public void sendFailure(String details) {
+        FtpProperties ftpProperties = settingsProvider.current();
         String recipient = ftpProperties.getFailureMailTo();
         if (recipient == null || recipient.isBlank()) {
             log.warn("FTP import failed and FTP_FAILURE_MAIL_TO is not set, no mail sent");

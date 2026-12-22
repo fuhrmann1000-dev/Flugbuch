@@ -25,14 +25,17 @@ public class ProductionSecretsGuard {
     private final String jwtSecret;
     private final String adminPassword;
     private final String datasourcePassword;
+    private final String settingsKey;
 
     public ProductionSecretsGuard(
             @Value("${jwt.secret}") String jwtSecret,
             @Value("${admin.password}") String adminPassword,
-            @Value("${spring.datasource.password}") String datasourcePassword) {
+            @Value("${spring.datasource.password}") String datasourcePassword,
+            @Value("${settings.encryption-key:}") String settingsKey) {
         this.jwtSecret = jwtSecret;
         this.adminPassword = adminPassword;
         this.datasourcePassword = datasourcePassword;
+        this.settingsKey = settingsKey;
     }
 
     @EventListener(ApplicationStartedEvent.class)
@@ -54,6 +57,10 @@ public class ProductionSecretsGuard {
         if (datasourcePassword == null || datasourcePassword.isBlank()
                 || datasourcePassword.equals("flugbuch_password") || datasourcePassword.equals("password")) {
             problems.add("SPRING_DATASOURCE_PASSWORD fehlt oder ist der Entwicklungs-Default");
+        }
+        // An empty key is allowed (passwords then cannot be saved in the app), the dev default is not.
+        if (settingsKey != null && settingsKey.contains("local-dev-only")) {
+            problems.add("SETTINGS_ENCRYPTION_KEY ist der Entwicklungs-Default");
         }
         return problems;
     }

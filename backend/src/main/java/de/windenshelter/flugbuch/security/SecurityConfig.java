@@ -108,6 +108,8 @@ public class SecurityConfig {
                                 .hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/helpers").hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/helpers/**").hasAnyRole("ORGANIZER", "ADMIN")
+                        // Connection settings for FTP and mail (ticket #74).
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         // Manual Schleppkladde FTP import (ticket #69).
                         .requestMatchers(HttpMethod.POST, "/api/v1/imports/ftp").hasRole("ADMIN")
                         .anyRequest().authenticated())

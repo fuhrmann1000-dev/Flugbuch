@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import de.windenshelter.flugbuch.configuration.ftp.FetchedFile;
 import de.windenshelter.flugbuch.configuration.ftp.FtpFileFetcher;
 import de.windenshelter.flugbuch.configuration.ftp.FtpProperties;
+import de.windenshelter.flugbuch.configuration.ftp.FtpSettingsProvider;
 import de.windenshelter.flugbuch.model.StagingMainFlightLog;
 import de.windenshelter.flugbuch.service.support.ChunkedDeduplicatingSaver;
 import lombok.extern.slf4j.Slf4j;
@@ -42,7 +43,7 @@ public class FlightLogFtpImportScheduler {
     private final FtpFileFetcher ftpFileFetcher;
     private final MainFlightLogImportService mainFlightLogImportService;
     private final FtpImportFailureMailService failureMailService;
-    private final FtpProperties ftpProperties;
+    private final FtpSettingsProvider settingsProvider;
     private final Clock clock;
 
     private LocalDate attemptDate;
@@ -53,26 +54,26 @@ public class FlightLogFtpImportScheduler {
     public FlightLogFtpImportScheduler(FtpFileFetcher ftpFileFetcher,
                                        MainFlightLogImportService mainFlightLogImportService,
                                        FtpImportFailureMailService failureMailService,
-                                       FtpProperties ftpProperties) {
-        this(ftpFileFetcher, mainFlightLogImportService, failureMailService, ftpProperties, Clock.systemDefaultZone());
+                                       FtpSettingsProvider settingsProvider) {
+        this(ftpFileFetcher, mainFlightLogImportService, failureMailService, settingsProvider, Clock.systemDefaultZone());
     }
 
     FlightLogFtpImportScheduler(FtpFileFetcher ftpFileFetcher,
                                 MainFlightLogImportService mainFlightLogImportService,
                                 FtpImportFailureMailService failureMailService,
-                                FtpProperties ftpProperties,
+                                FtpSettingsProvider settingsProvider,
                                 Clock clock) {
         this.ftpFileFetcher = ftpFileFetcher;
         this.mainFlightLogImportService = mainFlightLogImportService;
         this.failureMailService = failureMailService;
-        this.ftpProperties = ftpProperties;
+        this.settingsProvider = settingsProvider;
         this.clock = clock;
     }
 
     /** First attempt of the day. */
     @Scheduled(cron = "${ftp.import-cron:0 0 22 * * *}")
     public synchronized void importDailyFlightLog() {
-        if (!ftpProperties.isEnabled()) {
+        if (!settingsProvider.current().isEnabled()) {
             log.debug("FTP import disabled (FTP_ENABLED is not true), skipping");
             return;
         }
@@ -85,7 +86,7 @@ public class FlightLogFtpImportScheduler {
     /** Repeats a failed run of the same day until {@link #MAX_ATTEMPTS} is reached. */
     @Scheduled(cron = "${ftp.retry-cron:0 30 22,23 * * *}")
     public synchronized void retryFailedImport() {
-        if (!ftpProperties.isEnabled() || succeeded || attempts == 0 || attempts >= MAX_ATTEMPTS
+        if (succeeded || attempts == 0 || attempts >= MAX_ATTEMPTS || !settingsProvider.current().isEnabled()
                 || !LocalDate.now(clock).equals(attemptDate)) {
             return;
         }
@@ -99,8 +100,9 @@ public class FlightLogFtpImportScheduler {
      * @throws FtpDownloadException if the server cannot be reached or read
      */
     public synchronized FtpImportRunResult runNow() {
+        FtpProperties ftpProperties = settingsProvider.current();
         if (ftpProperties.getHost() == null || ftpProperties.getHost().isBlank()) {
-            throw new FtpDownloadException("FTP access is not configured (FTP_HOST is empty)");
+            throw new FtpDownloadException("FTP access is not configured (no host in the settings or FTP_HOST)");
         }
         FtpImportRunResult result = runOnce();
         log.info("Manual FTP import: {} files, {} stored, {} known, {} failed",

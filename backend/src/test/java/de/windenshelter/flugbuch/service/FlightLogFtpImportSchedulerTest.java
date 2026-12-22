@@ -29,6 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 import de.windenshelter.flugbuch.configuration.ftp.FetchedFile;
 import de.windenshelter.flugbuch.configuration.ftp.FtpFileFetcher;
 import de.windenshelter.flugbuch.configuration.ftp.FtpProperties;
+import de.windenshelter.flugbuch.configuration.ftp.FtpSettingsProvider;
 import de.windenshelter.flugbuch.model.StagingMainFlightLog;
 import de.windenshelter.flugbuch.service.support.ChunkedDeduplicatingSaver;
 
@@ -44,9 +45,10 @@ class FlightLogFtpImportSchedulerTest {
     private final MainFlightLogImportService importService = mock(MainFlightLogImportService.class);
     private final FtpImportFailureMailService mailService = mock(FtpImportFailureMailService.class);
     private final FtpProperties properties = new FtpProperties();
+    private final FtpSettingsProvider provider = mock(FtpSettingsProvider.class);
     private final Clock clock = Clock.fixed(Instant.parse("2027-07-26T21:00:00Z"), ZoneId.of("Europe/Berlin"));
     private final FlightLogFtpImportScheduler scheduler =
-            new FlightLogFtpImportScheduler(ftpFileFetcher, importService, mailService, properties, clock);
+            new FlightLogFtpImportScheduler(ftpFileFetcher, importService, mailService, provider, clock);
 
     @TempDir
     Path tempDir;
@@ -55,6 +57,7 @@ class FlightLogFtpImportSchedulerTest {
 
     @BeforeEach
     void setUp() throws IOException {
+        when(provider.current()).thenReturn(properties);
         properties.setEnabled(true);
         properties.setHost("ftp.example.org");
         Path local = tempDir.resolve("bericht.csv");

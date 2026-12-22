@@ -51,9 +51,11 @@ class CommonsNetFtpFileFetcherTest {
 
     private void useClient(FTPClient mockClient) {
         client = mockClient;
-        fetcher = new CommonsNetFtpFileFetcher(properties) {
+        FtpSettingsProvider provider = mock(FtpSettingsProvider.class);
+        when(provider.current()).thenReturn(properties);
+        fetcher = new CommonsNetFtpFileFetcher(provider) {
             @Override
-            protected FTPClient createClient() {
+            protected FTPClient createClient(FtpProperties ignored) {
                 return client;
             }
         };
@@ -179,10 +181,35 @@ class CommonsNetFtpFileFetcherTest {
 
     @Test
     void realClientFactory_buildsFtpsOrPlainClient() {
-        CommonsNetFtpFileFetcher real = new CommonsNetFtpFileFetcher(properties);
-        assertThat(real.createClient()).isInstanceOf(FTPSClient.class);
+        CommonsNetFtpFileFetcher real = new CommonsNetFtpFileFetcher(mock(FtpSettingsProvider.class));
+        assertThat(real.createClient(properties)).isInstanceOf(FTPSClient.class);
         properties.setSecure(false);
-        assertThat(real.createClient()).isNotInstanceOf(FTPSClient.class);
+        assertThat(real.createClient(properties)).isNotInstanceOf(FTPSClient.class);
+    }
+
+    @Test
+    void testConnection_countsMatchingFilesWithoutDownloading() throws IOException {
+        loginOk();
+        when(client.listFiles("/berichte")).thenReturn(new FTPFile[] {
+                remote("a.csv", FTPFile.FILE_TYPE), remote("b.CSV", FTPFile.FILE_TYPE), remote("x.txt", FTPFile.FILE_TYPE)});
+
+        assertThat(fetcher.testConnection()).isEqualTo(2);
+        verify(client, never()).retrieveFile(anyString(), any(OutputStream.class));
+    }
+
+    @Test
+    void testConnection_withoutHost_throws() {
+        properties.setHost("");
+
+        assertThatThrownBy(fetcher::testConnection).hasMessageContaining("No FTP host");
+    }
+
+    @Test
+    void testConnection_networkError_isWrapped() throws IOException {
+        doThrow(new IOException("timed out")).when(client).connect(anyString(), anyInt());
+
+        assertThatThrownBy(fetcher::testConnection).isInstanceOf(FtpDownloadException.class)
+                .hasMessageContaining("timed out");
     }
 
     @Test
