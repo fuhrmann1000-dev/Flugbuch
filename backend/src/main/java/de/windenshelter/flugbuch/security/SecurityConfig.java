@@ -85,6 +85,11 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
+                        // Spring Boot renders every error (400, 403, 404, 502 ...) through an
+                        // ERROR dispatch to /error. The JWT filter does not run again on that
+                        // dispatch, so without this rule the error page itself demanded a login
+                        // and every error reached the client as an empty 401.
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/h2-console/**").permitAll()
                         // Helper sign-up (ticket #54): reachable without a login, same as
