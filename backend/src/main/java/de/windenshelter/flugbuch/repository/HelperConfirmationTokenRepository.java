@@ -1,5 +1,7 @@
 package de.windenshelter.flugbuch.repository;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,4 +14,6 @@ import de.windenshelter.flugbuch.model.HelperConfirmationToken;
 public interface HelperConfirmationTokenRepository extends JpaRepository<HelperConfirmationToken, Long> {
 
     Optional<HelperConfirmationToken> findByToken(String token);
+
+    List<HelperConfirmationToken> findByExpiresAtBefore(Instant instant);
 }

@@ -1,15 +1,13 @@
 package de.windenshelter.flugbuch.dto;
 
-import java.time.DayOfWeek;
-import java.util.Set;
+import java.util.List;
 
-import de.windenshelter.flugbuch.model.CompetitionType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Full helper record, including contact details - only ever served to ADMIN pilots. */
+/** Full helper record including contact details - ORGANIZER and ADMIN only. */
 @Data
 @Builder
 @NoArgsConstructor
@@ -21,7 +19,6 @@ public class HelperAdminDto {
     private String lastName;
     private String phone;
     private String email;
-    private CompetitionType competition;
     private String skills;
-    private Set<DayOfWeek> availableDays;
+    private List<HelperEventDaysDto> events;
 }

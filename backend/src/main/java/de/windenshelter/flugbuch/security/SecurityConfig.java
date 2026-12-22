@@ -95,7 +95,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/helpers/register").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/helpers/confirm").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/helpers/public").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/helpers").hasRole("ADMIN")
+                        // Helper events (ticket #66): the open events are public, the
+                        // rest - events, full helper list, coverage, export, deleting -
+                        // is for organizers (and admins).
+                        .requestMatchers(HttpMethod.GET, "/api/v1/helper-events/open").permitAll()
+                        .requestMatchers("/api/v1/helper-events", "/api/v1/helper-events/**")
+                                .hasAnyRole("ORGANIZER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/helpers").hasAnyRole("ORGANIZER", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/helpers/**").hasAnyRole("ORGANIZER", "ADMIN")
                         // Manual Schleppkladde FTP import (ticket #69).
                         .requestMatchers(HttpMethod.POST, "/api/v1/imports/ftp").hasRole("ADMIN")
                         .anyRequest().authenticated())
