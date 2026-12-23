@@ -35,6 +35,8 @@ public class MailSettings {
     private String passwordEncrypted;
     private boolean auth;
     private boolean starttls;
+    /** Column renamed: SSL is a reserved word in MySQL, so "ssl" broke the table creation. */
+    @Column(name = "use_ssl")
     private boolean ssl;
     /** Sender of every mail; empty keeps the sender each mail sets itself. */
     private String fromAddress;
