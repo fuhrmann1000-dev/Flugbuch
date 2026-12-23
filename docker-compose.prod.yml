@@ -8,8 +8,9 @@
 #  Der Projektname aus der .env trennt Container, Netzwerke und das
 #  Datenbank-Volume der beiden Instanzen.
 #
-#  Start (im jeweiligen Verzeichnis):
-#    docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#  Start (im jeweiligen Verzeichnis), die Images kommen fertig aus GitHub:
+#    FLUGBUCH_IMAGE_TAG=<commit> docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+#    FLUGBUCH_IMAGE_TAG=<commit> docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
 #  Voraussetzungen:
 #    - Docker Compose >= 2.24 (wegen !reset)
@@ -36,6 +37,13 @@ services:
     ports: !reset []
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+    # Der Server hat 4 GB RAM für Nextcloud und zwei Instanzen (Absturz 22.12.2026).
+    # Performance Schema aus und kleiner Buffer Pool: ~380 MB -> ~150 MB je Datenbank.
+    command:
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=64M
+      - --max-connections=40
+    mem_limit: 384m
 
   phpmyadmin:
     container_name: !reset null
@@ -53,10 +61,18 @@ services:
     profiles: ["mail"]
     ports: !override
       - "127.0.0.1:${MAILPIT_LOCAL_PORT:-8025}:8025"
+    mem_limit: 64m
 
   flugbuch-backend:
     container_name: !reset null
+    # Auf dem Server wird nicht gebaut: GitHub Actions baut das Image und legt es
+    # in der GitHub Container Registry ab, der Deploy lädt es nur (Ticket #76).
+    build: !reset null
+    image: ghcr.io/fuhrmann1000-dev/flugbuch-backend:${FLUGBUCH_IMAGE_TAG:-main}
+    mem_limit: 640m
     environment:
+      # Heap passend zum Speicherlimit, sparsamer Garbage Collector.
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-flugbuch_user}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD in .env setzen}
@@ -95,5 +111,8 @@ services:
   flugbuch-frontend:
     container_name: !reset null
     profiles: !reset []
+    build: !reset null
+    image: ghcr.io/fuhrmann1000-dev/flugbuch-frontend:${FLUGBUCH_IMAGE_TAG:-main}
+    mem_limit: 64m
     ports: !override
       - "127.0.0.1:${HTTP_PORT:?HTTP_PORT in .env setzen}:80"

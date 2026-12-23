@@ -59,6 +59,10 @@ jobs:
                  -e 's/^JWT_SECRET=$/JWT_SECRET=ci-only-not-a-real-secret-0123456789/' -e 's/^ADMIN_PASSWORD=$/ADMIN_PASSWORD=ci/' .env
           docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
       - name: Images bauen
-        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml build
+        # Die Server-Konfiguration baut nicht mehr (Images kommen aus der Registry, #76),
+        # deshalb hier direkt mit docker build.
+        run: |
+          docker build -t ci-flugbuch-backend ./backend
+          docker build -t ci-flugbuch-frontend ./frontend
       - name: nginx-Konfiguration im Frontend-Image prüfen
         run: docker run --rm --add-host flugbuch-backend:127.0.0.1 ci-flugbuch-frontend nginx -t

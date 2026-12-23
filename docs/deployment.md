@@ -251,3 +251,19 @@ Ablauf:
    - Mail: Server, Verschlüsselung, Benutzer, Passwort, Absender → Speichern → **Testmail senden**.
 3. Werte aus der App gehen vor die `.env`. „Auf Server-Konfiguration zurücksetzen“ löscht sie wieder. Beim ersten Speichern ohne Passworteingabe wird das Passwort aus der `.env` übernommen und verschlüsselt.
 4. Ohne `SETTINGS_ENCRYPTION_KEY` startet die App normal, verweigert aber das Speichern von Passwörtern. Die Seite zeigt dann einen Hinweis.
+
+## Images aus der GitHub Container Registry (Ticket #76)
+
+Seit dem Speicher-Absturz am 22.12.2026 baut der Server nichts mehr selbst:
+
+1. Der Workflow **Deploy** baut im Job `images` die Images `ghcr.io/fuhrmann1000-dev/flugbuch-backend` und `…-frontend` (Tags: Commit-SHA und `main`).
+2. Der Job `deploy` überträgt nur die Compose-Dateien, meldet den Server für diesen Lauf bei der Registry an und startet mit `pull` + `up -d --no-build`.
+3. **Zurückrollen** auf einen früheren Stand (SHA aus der GitHub-Commit-Liste):
+   ```bash
+   cd /opt/flugbuch/production
+   echo "<GitHub-Token mit read:packages>" | sudo docker login ghcr.io -u <github-user> --password-stdin
+   sudo FLUGBUCH_IMAGE_TAG=<sha> docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+   sudo docker logout ghcr.io
+   ```
+4. Speichergrenzen in `docker-compose.prod.yml`: Datenbank 384 MB, Backend 640 MB, Frontend und Mailpit je 64 MB.
+5. Einmalig auf dem Server: 4 GB Swap (`/swapfile`, `vm.swappiness=10`) und `docker builder prune -f`.
