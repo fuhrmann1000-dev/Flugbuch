@@ -130,9 +130,6 @@
         </tbody>
     </table>
 
-    <p class="total" th:if="${not #lists.isEmpty(rows) and flightTotal != null}"
-       th:text="'Flüge gesamt: ' + ${flightTotal}">Flüge gesamt: 0</p>
-
     <p class="empty-state" th:if="${#lists.isEmpty(rows)}">
         Keine Flüge an diesem Tag.
     </p>

@@ -52,6 +52,11 @@ public class DailyFlightLogPrintService {
     private static final DateTimeFormatter FILE_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter DISPLAY_TIMESTAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy 'um' HH:mm");
 
+    /** Daily printout: one large card per flight, readable on paper (ticket #68). */
+    static final String CARD_TEMPLATE = "flight-log-cards";
+    /** Exports from the data management page: compact table. */
+    static final String TABLE_TEMPLATE = "flight-log-print";
+
     private final FlightService flightService;
     private final TemplateEngine templateEngine;
     private final PrintProperties printProperties;
@@ -81,7 +86,7 @@ public class DailyFlightLogPrintService {
         for (Map.Entry<PrintCategory, List<FlightLogEntryDto>> entry : byCategory.entrySet()) {
             PrintCategory category = entry.getKey();
             String subtitle = date.format(DISPLAY_DATE) + " - Altes Lager (EDPU)";
-            String html = renderHtml(category.title(), subtitle, entry.getValue());
+            String html = renderHtml(CARD_TEMPLATE, category.title(), subtitle, entry.getValue());
             Path outputFile = outputDirectory.resolve(
                     "flugbuch-" + date.format(FILE_DATE) + "-" + category.fileSuffix() + ".pdf");
             try (OutputStream out = Files.newOutputStream(outputFile)) {
@@ -94,7 +99,7 @@ public class DailyFlightLogPrintService {
 
     public byte[] generateExportPdf(FlightSearchCriteria criteria, String title, String subtitle) throws IOException {
         Page<FlightLogEntryDto> flights = flightService.findAll(criteria, FlightExportService.EXPORT_SORT);
-        String html = renderHtml(title, subtitle, flights.getContent());
+        String html = renderHtml(TABLE_TEMPLATE, title, subtitle, flights.getContent());
 
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             renderPdf(html, out);
@@ -113,15 +118,13 @@ public class DailyFlightLogPrintService {
         builder.run();
     }
 
-    private String renderHtml(String title, String subtitle, List<FlightLogEntryDto> flights) {
+    private String renderHtml(String template, String title, String subtitle, List<FlightLogEntryDto> flights) {
         Context context = new Context();
         context.setVariable("title", title);
         context.setVariable("subtitle", subtitle);
         context.setVariable("rows", flights.stream().map(this::toRow).toList());
-        context.setVariable("flightTotal", flights.stream()
-                .mapToInt(f -> f.getFlightCount() == null ? 1 : f.getFlightCount()).sum());
         context.setVariable("generatedAt", "Erstellt am " + LocalDateTime.now().format(DISPLAY_TIMESTAMP));
-        return templateEngine.process("flight-log-print", context);
+        return templateEngine.process(template, context);
     }
 
     private PrintableFlightRow toRow(FlightLogEntryDto dto) {

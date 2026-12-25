@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<!--
+  Daily printout for the Flugvorbereitungsraum (ticket #68), as cards instead
+  of a table: the earlier table printouts were too small to read on paper.
+  Like the app's mobile view, every flight is one card with large text;
+  empty fields are left out. A4 portrait, two cards side by side.
+  Rendered by Thymeleaf + OpenHTMLtoPDF: no flexbox/grid, only inline-block.
+-->
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Flugbuch</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 12mm 10mm 16mm 10mm;
+            @top-left {
+                content: element(pageHeader);
+            }
+            @bottom-right {
+                content: "Seite " counter(page) " von " counter(pages);
+                font-family: "DejaVu Sans", Helvetica, Arial, sans-serif;
+                font-size: 10pt;
+                color: #444;
+            }
+        }
+
+        body {
+            font-family: "DejaVu Sans", Helvetica, Arial, sans-serif;
+            font-size: 12pt;
+            color: #111;
+            margin: 0;
+        }
+
+        .page-header {
+            position: running(pageHeader);
+            font-size: 10pt;
+            color: #444;
+        }
+
+        h1 {
+            font-size: 22pt;
+            margin: 0;
+        }
+
+        .subtitle {
+            font-size: 14pt;
+            margin: 1mm 0 5mm 0;
+        }
+
+        .card {
+            display: inline-block;
+            vertical-align: top;
+            width: 91mm;
+            margin: 0 2mm 4mm 0;
+            border: 0.8pt solid #333;
+            border-radius: 2mm;
+            page-break-inside: avoid;
+        }
+
+        .card-head {
+            background-color: #e8e8e8;
+            border-bottom: 0.8pt solid #333;
+            padding: 2.5mm 3mm;
+        }
+
+        .no {
+            font-size: 11pt;
+            color: #444;
+        }
+
+        .time {
+            font-size: 17pt;
+            font-weight: bold;
+        }
+
+        .main {
+            font-size: 15pt;
+            font-weight: bold;
+            margin-top: 1mm;
+        }
+
+        .fields {
+            padding: 2mm 3mm 2.5mm 3mm;
+        }
+
+        /* Fields as a small table, so long values wrap inside their column. */
+        .fields table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .fields td {
+            padding: 0.6mm 0;
+            vertical-align: top;
+        }
+
+        .label {
+            width: 28mm;
+            font-size: 10pt;
+            color: #444;
+            padding-top: 1mm;
+        }
+
+        .value {
+            font-size: 12pt;
+        }
+
+        .total {
+            font-size: 14pt;
+            font-weight: bold;
+            margin: 2mm 0 4mm 0;
+        }
+
+        .footer {
+            margin-top: 3mm;
+            font-size: 9pt;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="page-header" th:text="${title} + ' - ' + ${subtitle}">Flugbuch UL - 01.01.2026</div>
+
+    <h1 th:text="${title}">Flugbuch UL</h1>
+    <p class="subtitle" th:text="${subtitle}">01.01.2026 - Altes Lager (EDPU)</p>
+    <p class="total" th:text="'Flüge: ' + ${#lists.size(rows)}">Flüge: 0</p>
+
+    <div class="card" th:each="row, it : ${rows}">
+        <div class="card-head">
+            <span class="no" th:text="'#' + ${it.count}">#1</span>
+            <span class="time" th:text="${row.timeRange}">09:30 - 09:58</span>
+            <div class="main" th:text="${row.registration != '-' ? row.registration + '  ' + row.pilot : row.pilot}">
+                D-MABC  Max Mustermann
+            </div>
+        </div>
+        <div class="fields"><table>
+            <tr th:if="${row.aircraftType != '-'}"><td class="label">Muster/Gerät</td><td class="value" th:text="${row.aircraftType}"></td></tr>
+            <tr th:if="${row.flightType != '-'}"><td class="label">Flugart</td><td class="value" th:text="${row.flightType}"></td></tr>
+            <tr th:if="${row.guests != '-' and row.guests != '0'}"><td class="label">Gäste</td><td class="value" th:text="${row.guests}"></td></tr>
+            <tr th:if="${row.route != '- -> -'}"><td class="label">Strecke</td><td class="value" th:text="${row.route}"></td></tr>
+            <tr th:if="${row.towedAircraft != '-'}"><td class="label">Geschleppt</td><td class="value" th:text="${row.towedAircraft}"></td></tr>
+            <tr th:if="${row.towHeight != '-'}"><td class="label">Schlepphöhe</td><td class="value" th:text="${row.towHeight} + ' m'"></td></tr>
+            <tr th:if="${row.flightDirector != '-'}"><td class="label">Flugleiter</td><td class="value" th:text="${row.flightDirector}"></td></tr>
+            <tr th:if="${row.amount != '-'}"><td class="label">Betrag</td><td class="value" th:text="${row.amount} + ' EUR'"></td></tr>
+            <tr th:if="${row.remarks != '-'}"><td class="label">Bemerkung</td><td class="value" th:text="${row.remarks}"></td></tr>
+        </table></div>
+    </div>
+
+    <p class="footer" th:text="${generatedAt}">Erstellt am 01.01.2026 um 23:00</p>
+</body>
+</html>

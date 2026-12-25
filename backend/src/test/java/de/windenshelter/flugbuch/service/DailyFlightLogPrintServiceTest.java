@@ -88,7 +88,7 @@ class DailyFlightLogPrintServiceTest {
     }
 
     private void stubTemplate() {
-        when(templateEngine.process(eq("flight-log-print"), any(IContext.class)))
+        when(templateEngine.process(eq("flight-log-cards"), any(IContext.class)))
                 .thenReturn("<html><body><h1>Flugbuch</h1></body></html>");
     }
 
@@ -135,7 +135,7 @@ class DailyFlightLogPrintServiceTest {
     }
 
     @Test
-    void generateDailyPrints_passesTitleRowsAndTotalToTheTemplate() throws IOException {
+    void generateDailyPrints_passesTitleAndRowsToTheCardTemplate() throws IOException {
         initService();
         when(flightService.findAll(any(FlightSearchCriteria.class), eq(Pageable.unpaged())))
                 .thenReturn(new PageImpl<>(List.of(sampleFlight())));
@@ -144,12 +144,11 @@ class DailyFlightLogPrintServiceTest {
         service.generateDailyPrints(LocalDate.of(2026, 8, 18));
 
         ArgumentCaptor<Context> contextCaptor = ArgumentCaptor.forClass(Context.class);
-        org.mockito.Mockito.verify(templateEngine).process(eq("flight-log-print"), contextCaptor.capture());
+        org.mockito.Mockito.verify(templateEngine).process(eq("flight-log-cards"), contextCaptor.capture());
         Context context = contextCaptor.getValue();
 
         assertThat(context.getVariable("title")).isEqualTo("Flugbuch UL");
         assertThat(context.getVariable("subtitle")).isEqualTo("18.08.2026 - Altes Lager (EDPU)");
-        assertThat(context.getVariable("flightTotal")).isEqualTo(1);
 
         @SuppressWarnings("unchecked")
         List<PrintableFlightRow> rows = (List<PrintableFlightRow>) context.getVariable("rows");
