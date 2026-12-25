@@ -144,5 +144,79 @@
             }
         </div>
     </div>
+
+    <!-- ── Daily printout in the Flugvorbereitungsraum (ticket #68) ── -->
+    <div class="pl-card">
+        <h2 class="ha-section-title">{{ 'CONNECTIONS.PRINT_TITLE' | translate }}</h2>
+        @if (print(); as p) {
+        <p class="ac-source">
+            {{ 'CONNECTIONS.PRINT_LAST_SEEN' | translate }}:
+            {{ p.lastSeenAt ? (p.lastSeenAt | date:'dd.MM.yyyy HH:mm') : ('CONNECTIONS.PRINT_NEVER' | translate) }}
+            · {{ (p.tokenSet ? 'CONNECTIONS.PRINT_TOKEN_SET' : 'CONNECTIONS.PRINT_TOKEN_NONE') | translate }}
+        </p>
+        }
+        <div class="he-form">
+            <label class="he-field he-wide ac-check">
+                <input type="checkbox" [(ngModel)]="printEnabled" name="printEnabled" />
+                <span>{{ 'CONNECTIONS.PRINT_ENABLED' | translate }}</span>
+            </label>
+            <label class="he-field">
+                <span>{{ 'CONNECTIONS.FTP_FAILURE_MAIL' | translate }}</span>
+                <input class="pl-search" type="email" [(ngModel)]="printMailTo" name="printMail" />
+            </label>
+        </div>
+        @if (newToken(); as token) {
+        <div class="ac-token">
+            <p>{{ 'CONNECTIONS.PRINT_TOKEN_ONCE' | translate }}</p>
+            <code class="mono">{{ token }}</code>
+            <button type="button" class="btn" (click)="copyToken()">{{ 'CONNECTIONS.COPY' | translate }}</button>
+        </div>
+        }
+        @if (printMessage(); as m) {
+        <p [class.ac-ok]="m.ok" [class.ha-error]="!m.ok">{{ m.ok ? '✓' : '⚠' }} {{ m.message }}</p>
+        }
+        <div class="ha-actions">
+            <button type="button" class="btn btn-primary" (click)="savePrint()" [disabled]="printBusy()">
+                {{ 'CONNECTIONS.SAVE' | translate }}</button>
+            <button type="button" class="btn" (click)="createToken()">{{ 'CONNECTIONS.PRINT_NEW_TOKEN' | translate }}</button>
+            <input class="pl-search ac-recipient" type="date" [(ngModel)]="reprintDate" name="reprintDate" />
+            <button type="button" class="btn" (click)="reprint()" [disabled]="printBusy() || !reprintDate">
+                {{ 'CONNECTIONS.PRINT_REPRINT' | translate }}</button>
+        </div>
+        <p class="pl-sub">{{ 'CONNECTIONS.PRINT_HINT' | translate }}</p>
+
+        @if (printJobs().length > 0) {
+        <div class="pl-scroll">
+            <table class="pl-table">
+                <thead>
+                    <tr>
+                        <th>{{ 'CONNECTIONS.PRINT_DATE' | translate }}</th>
+                        <th>{{ 'CONNECTIONS.PRINT_DOCUMENT' | translate }}</th>
+                        <th class="center">{{ 'CONNECTIONS.PRINT_ROWS' | translate }}</th>
+                        <th>{{ 'CONNECTIONS.PRINT_STATUS' | translate }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (job of printJobs(); track job.id) {
+                    <tr class="pl-row">
+                        <td class="mono">{{ job.flightDate | date:'dd.MM.yyyy' }}</td>
+                        <td>{{ job.title }}</td>
+                        <td class="center">{{ job.flightCount }}</td>
+                        <td>
+                            @if (job.printedAt) {
+                            ✓ {{ job.printedAt | date:'dd.MM. HH:mm' }}
+                            } @else if (job.failureMailedAt) {
+                            ⚠ {{ 'CONNECTIONS.PRINT_MAILED' | translate }}
+                            } @else {
+                            {{ 'CONNECTIONS.PRINT_WAITING' | translate }}
+                            }
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        }
+    </div>
     }
 </div>

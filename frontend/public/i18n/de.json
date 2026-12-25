@@ -369,6 +369,26 @@
     "INVALID": "Eingaben ungültig: Server fehlt, Port oder Dateimuster stimmt nicht, oder SSL und STARTTLS sind gleichzeitig gewählt.",
     "TEST_FAILED": "Test konnte nicht ausgeführt werden.",
     "RESET": "Auf Server-Konfiguration zurücksetzen",
-    "RESET_CONFIRM": "Die in der App gespeicherten Werte löschen und wieder die Server-Konfiguration (.env) verwenden?"
+    "RESET_CONFIRM": "Die in der App gespeicherten Werte löschen und wieder die Server-Konfiguration (.env) verwenden?",
+    "PRINT_TITLE": "Tagesausdruck im Flugvorbereitungsraum",
+    "PRINT_ENABLED": "Tagesausdruck aktiv (23:00, getrennt nach UL und Drachen/Gleitschirm, nur an Tagen mit Flügen)",
+    "PRINT_LAST_SEEN": "Druckrechner zuletzt gesehen",
+    "PRINT_NEVER": "noch nie",
+    "PRINT_TOKEN_SET": "Token vergeben",
+    "PRINT_TOKEN_NONE": "noch kein Token",
+    "PRINT_NEW_TOKEN": "Neues Token",
+    "PRINT_TOKEN_REPLACE": "Ein neues Token macht das bisherige sofort ungültig. Der Druckrechner muss danach das neue bekommen. Fortfahren?",
+    "PRINT_TOKEN_ONCE": "Token für den Druckrechner – wird nur jetzt angezeigt. Beim Einrichten mit install.sh eingeben:",
+    "COPY": "Kopieren",
+    "PRINT_REPRINT": "Für Datum drucken",
+    "PRINT_QUEUED": "{{count}} Ausdruck(e) bereitgestellt, der Druckrechner holt sie innerhalb von 15 Minuten ab.",
+    "PRINT_NO_FLIGHTS": "An diesem Tag gab es keine Flüge – nichts zu drucken.",
+    "PRINT_HINT": "Der Rechner im Flugvorbereitungsraum holt die Ausdrucke alle 15 Minuten per HTTPS ab. Ist bis 8:00 nichts abgeholt, geht eine Mail mit den PDFs an die angegebene Adresse.",
+    "PRINT_DATE": "Flugtag",
+    "PRINT_DOCUMENT": "Ausdruck",
+    "PRINT_ROWS": "Einträge",
+    "PRINT_STATUS": "Status",
+    "PRINT_WAITING": "wartet auf Abholung",
+    "PRINT_MAILED": "nicht abgeholt, Mail verschickt"
   }
 }

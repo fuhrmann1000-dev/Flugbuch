@@ -267,3 +267,15 @@ Seit dem Speicher-Absturz am 22.12.2026 baut der Server nichts mehr selbst:
    ```
 4. Speichergrenzen in `docker-compose.prod.yml`: Datenbank 384 MB, Backend 640 MB, Frontend und Mailpit je 64 MB.
 5. Einmalig auf dem Server: 4 GB Swap (`/swapfile`, `vm.swappiness=10`) und `docker builder prune -f`.
+
+## Tagesausdruck im Flugvorbereitungsraum (Ticket #68)
+
+Der Druckrechner am Platz holt die Ausdrucke selbst per HTTPS ab, ein VPN ist nicht nötig:
+
+1. **23:00 (Berlin):** Das Backend erzeugt die PDFs des Tages, `flugbuch-<Datum>-ul.pdf` und `…-hg-gs.pdf`, nur für Gruppen mit Flügen. Sie liegen in `backend/print-daten/` und werden als Druckaufträge gespeichert. Als UL gilt jeder Eintrag mit Kennzeichen.
+2. **Alle 15 Minuten und beim Hochfahren:** Der Rechner fragt `GET /api/v1/print-client/jobs` ab, mit seinem Token im Header `X-Print-Token`. Er lädt die PDFs, druckt sie mit `lp` und meldet `POST …/jobs/{id}/printed`.
+3. **08:00:** Ist bis dahin nichts abgeholt, geht eine Mail mit den PDFs an die eingetragene Adresse.
+4. **Einstellungen** (nur Admin, Verbindungen → Tagesausdruck): einschalten, Fehler-Mail, **Neues Token**, „Für Datum drucken“ zum Nachdrucken, Liste der letzten Aufträge.
+5. **Einrichten des Druckrechners:** siehe `tools/print-client/README.md` (`sudo ./install.sh`).
+
+Auf Staging den Tagesausdruck nicht einschalten. Die Einstellung liegt in der jeweiligen Datenbank, Staging ist also unabhängig von der Produktion.

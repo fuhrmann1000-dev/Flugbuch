@@ -6,7 +6,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AdminSettingsService } from '../../core/services/admin-settings';
 import { AuthService } from '../../core/services/auth';
 import {
-    ConnectionTestResult, FtpSettings, FtpSettingsRequest, MailSettings, MailSettingsRequest,
+    ConnectionTestResult, FtpSettings, FtpSettingsRequest, MailSettings, MailSettingsRequest, PrintJob, PrintSettings,
 } from '../../core/models/settings.model';
 
 type MailSecurity = 'NONE' | 'STARTTLS' | 'SSL';
@@ -43,6 +43,15 @@ export class AdminConnectionsComponent implements OnInit {
     public readonly mailMessage = signal<ConnectionTestResult | null>(null);
     public readonly mailBusy = signal(false);
 
+    public readonly print = signal<PrintSettings | null>(null);
+    public printEnabled = false;
+    public printMailTo: string | null = null;
+    public readonly printJobs = signal<PrintJob[]>([]);
+    public readonly newToken = signal<string | null>(null);
+    public reprintDate = '';
+    public readonly printMessage = signal<ConnectionTestResult | null>(null);
+    public readonly printBusy = signal(false);
+
     private readonly service = inject(AdminSettingsService);
     private readonly authService = inject(AuthService);
     private readonly translate = inject(TranslateService);
@@ -54,6 +63,65 @@ export class AdminConnectionsComponent implements OnInit {
         }
         this.service.getFtp().subscribe({ next: s => this.applyFtp(s), error: () => this.ftpFail('CONNECTIONS.LOAD_FAILED') });
         this.service.getMail().subscribe({ next: s => this.applyMail(s), error: () => this.mailFail('CONNECTIONS.LOAD_FAILED') });
+        this.loadPrint();
+    }
+
+    // ---- Daily printout ----
+
+    public loadPrint(): void {
+        this.service.getPrint().subscribe({ next: s => this.applyPrint(s), error: () => this.printFail('CONNECTIONS.LOAD_FAILED') });
+        this.service.getPrintJobs().subscribe({ next: jobs => this.printJobs.set(jobs), error: () => this.printJobs.set([]) });
+    }
+
+    public savePrint(): void {
+        this.printBusy.set(true);
+        this.service.savePrint(this.printEnabled, this.printMailTo || null).subscribe({
+            next: s => {
+                this.applyPrint(s);
+                this.printBusy.set(false);
+                this.printMessage.set({ ok: true, message: this.translate.instant('CONNECTIONS.SAVED') });
+            },
+            error: (e: HttpErrorResponse) => this.printFail(this.saveErrorKey(e))
+        });
+    }
+
+    public createToken(): void {
+        if (this.print()?.tokenSet && !window.confirm(this.translate.instant('CONNECTIONS.PRINT_TOKEN_REPLACE'))) {
+            return;
+        }
+        this.service.newPrintToken().subscribe({
+            next: r => {
+                this.newToken.set(r.token);
+                this.loadPrint();
+            },
+            error: () => this.printFail('CONNECTIONS.SAVE_FAILED')
+        });
+    }
+
+    public copyToken(): void {
+        const token = this.newToken();
+        if (token) {
+            void navigator.clipboard?.writeText(token);
+        }
+    }
+
+    public reprint(): void {
+        if (!this.reprintDate) {
+            return;
+        }
+        this.printBusy.set(true);
+        this.service.reprint(this.reprintDate).subscribe({
+            next: jobs => {
+                this.printBusy.set(false);
+                this.printMessage.set({
+                    ok: jobs.length > 0,
+                    message: this.translate.instant(jobs.length > 0 ? 'CONNECTIONS.PRINT_QUEUED' : 'CONNECTIONS.PRINT_NO_FLIGHTS',
+                        { count: jobs.length }),
+                });
+                this.loadPrint();
+            },
+            error: () => this.printFail('CONNECTIONS.SAVE_FAILED')
+        });
     }
 
     // ---- FTP ----
@@ -150,6 +218,17 @@ export class AdminConnectionsComponent implements OnInit {
             starttls: s.starttls, ssl: s.ssl, fromAddress: s.fromAddress,
         };
         this.mailSecurity = s.ssl ? 'SSL' : s.starttls ? 'STARTTLS' : 'NONE';
+    }
+
+    private applyPrint(s: PrintSettings): void {
+        this.print.set(s);
+        this.printEnabled = s.enabled;
+        this.printMailTo = s.failureMailTo;
+    }
+
+    private printFail(key: string): void {
+        this.printBusy.set(false);
+        this.printMessage.set({ ok: false, message: this.translate.instant(key) });
     }
 
     private saveErrorKey(e: HttpErrorResponse): string {

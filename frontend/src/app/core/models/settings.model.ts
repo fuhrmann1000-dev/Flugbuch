@@ -60,3 +60,23 @@ export interface ConnectionTestResult {
     ok: boolean;
     message: string;
 }
+
+/** Daily printout for the Flugvorbereitungsraum (ticket #68). */
+export interface PrintSettings {
+    enabled: boolean;
+    failureMailTo: string | null;
+    tokenSet: boolean;
+    lastSeenAt: string | null;
+}
+
+export interface PrintJob {
+    id: number;
+    flightDate: string;
+    category: 'UL' | 'HG_GS';
+    title: string;
+    fileName: string;
+    flightCount: number;
+    createdAt: string;
+    printedAt: string | null;
+    failureMailedAt: string | null;
+}

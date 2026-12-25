@@ -1,0 +1,15 @@
+[Unit]
+Description=Flugbuch: Tagesausdruck abholen und drucken (Ticket #68)
+After=network-online.target cups.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=flugbuch-print
+ExecStart=/usr/local/bin/flugbuch-print
+# Nur lesen, was nötig ist
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ReadOnlyPaths=/etc/flugbuch-print

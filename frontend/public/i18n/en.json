@@ -369,6 +369,26 @@
     "INVALID": "Invalid input: server missing, port or file pattern wrong, or SSL and STARTTLS chosen together.",
     "TEST_FAILED": "The test could not be run.",
     "RESET": "Reset to server configuration",
-    "RESET_CONFIRM": "Delete the values saved in the app and use the server configuration (.env) again?"
+    "RESET_CONFIRM": "Delete the values saved in the app and use the server configuration (.env) again?",
+    "PRINT_TITLE": "Daily printout in the briefing room",
+    "PRINT_ENABLED": "Daily printout active (23:00, UL and hang glider/paraglider separately, only on days with flights)",
+    "PRINT_LAST_SEEN": "Print computer last seen",
+    "PRINT_NEVER": "never",
+    "PRINT_TOKEN_SET": "token issued",
+    "PRINT_TOKEN_NONE": "no token yet",
+    "PRINT_NEW_TOKEN": "New token",
+    "PRINT_TOKEN_REPLACE": "A new token makes the current one invalid at once. The print computer then needs the new one. Continue?",
+    "PRINT_TOKEN_ONCE": "Token for the print computer – shown only now. Enter it when running install.sh:",
+    "COPY": "Copy",
+    "PRINT_REPRINT": "Print for date",
+    "PRINT_QUEUED": "{{count}} printout(s) queued, the print computer fetches them within 15 minutes.",
+    "PRINT_NO_FLIGHTS": "No flights on this day – nothing to print.",
+    "PRINT_HINT": "The computer in the briefing room fetches the printouts every 15 minutes over HTTPS. If nothing is fetched by 8:00, the PDFs are mailed to the given address.",
+    "PRINT_DATE": "Flight day",
+    "PRINT_DOCUMENT": "Printout",
+    "PRINT_ROWS": "Entries",
+    "PRINT_STATUS": "Status",
+    "PRINT_WAITING": "waiting to be fetched",
+    "PRINT_MAILED": "not fetched, mail sent"
   }
 }

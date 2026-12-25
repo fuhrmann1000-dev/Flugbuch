@@ -72,7 +72,10 @@ services:
     mem_limit: 640m
     environment:
       # Heap passend zum Speicherlimit, sparsamer Garbage Collector.
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m
+      # Zeitzone Berlin: Abruf (22:00), Ausdruck (23:00) und Prüfung (08:00) laufen
+      # nach Ortszeit, und "heute" ist der Flugtag am Platz (Ticket #68).
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m -Duser.timezone=Europe/Berlin
+      TZ: Europe/Berlin
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-flugbuch_user}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD in .env setzen}
