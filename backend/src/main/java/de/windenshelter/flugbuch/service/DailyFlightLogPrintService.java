@@ -9,7 +9,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,6 +24,7 @@ import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 
 import de.windenshelter.flugbuch.configuration.print.PrintProperties;
 import de.windenshelter.flugbuch.dto.FlightLogEntryDto;
+import de.windenshelter.flugbuch.model.PrintCategory;
 import de.windenshelter.flugbuch.dto.FlightSearchCriteria;
 import de.windenshelter.flugbuch.dto.PrintableFlightRow;
 import lombok.RequiredArgsConstructor;
@@ -53,30 +57,41 @@ public class DailyFlightLogPrintService {
     private final PrintProperties printProperties;
 
     /** Generates the PDF for {@code date} and returns the path it was written to. */
-    public Path generateDailyPrint(LocalDate date) throws IOException {
-        FlightSearchCriteria criteria = new FlightSearchCriteria();
-        criteria.setDate(date);
-        Page<FlightLogEntryDto> flights = flightService.findAll(criteria, Pageable.unpaged());
-
-        String html = renderHtml("Flugbuch - Tagesauszug", date.format(DISPLAY_DATE), flights.getContent());
-
-        Path outputDirectory = Path.of(printProperties.getOutputDirectory());
-        Files.createDirectories(outputDirectory);
-        Path outputFile = outputDirectory.resolve("flugbuch-" + date.format(FILE_DATE) + ".pdf");
-
-        try (OutputStream out = Files.newOutputStream(outputFile)) {
-            renderPdf(html, out);
-        }
-
-        return outputFile;
+    /** One generated printout: which group, where the file is, how many flight rows it has. */
+    public record GeneratedPrint(PrintCategory category, Path file, int flightCount) {
     }
 
     /**
-     * Generates a PDF for an arbitrary date range (see {@code
-     * FlightExportService#resolveRange}) and returns it as bytes, for the
-     * "Export Data" card on the Data Management page - no file is written
-     * to disk, unlike {@link #generateDailyPrint}.
+     * Creates the day's printouts (ticket #68): one PDF per group that has at
+     * least one flight - UL and hang glider/paraglider separately. A day
+     * without flights produces nothing.
      */
+    public List<GeneratedPrint> generateDailyPrints(LocalDate date) throws IOException {
+        FlightSearchCriteria criteria = new FlightSearchCriteria();
+        criteria.setDate(date);
+        List<FlightLogEntryDto> flights = flightService.findAll(criteria, Pageable.unpaged()).getContent();
+
+        Map<PrintCategory, List<FlightLogEntryDto>> byCategory = new EnumMap<>(PrintCategory.class);
+        flights.forEach(f -> byCategory.computeIfAbsent(PrintCategory.of(f), c -> new ArrayList<>()).add(f));
+
+        Path outputDirectory = Path.of(printProperties.getOutputDirectory());
+        Files.createDirectories(outputDirectory);
+
+        List<GeneratedPrint> prints = new ArrayList<>();
+        for (Map.Entry<PrintCategory, List<FlightLogEntryDto>> entry : byCategory.entrySet()) {
+            PrintCategory category = entry.getKey();
+            String subtitle = date.format(DISPLAY_DATE) + " - Altes Lager (EDPU)";
+            String html = renderHtml(category.title(), subtitle, entry.getValue());
+            Path outputFile = outputDirectory.resolve(
+                    "flugbuch-" + date.format(FILE_DATE) + "-" + category.fileSuffix() + ".pdf");
+            try (OutputStream out = Files.newOutputStream(outputFile)) {
+                renderPdf(html, out);
+            }
+            prints.add(new GeneratedPrint(category, outputFile, entry.getValue().size()));
+        }
+        return prints;
+    }
+
     public byte[] generateExportPdf(FlightSearchCriteria criteria, String title, String subtitle) throws IOException {
         Page<FlightLogEntryDto> flights = flightService.findAll(criteria, FlightExportService.EXPORT_SORT);
         String html = renderHtml(title, subtitle, flights.getContent());
@@ -103,6 +118,8 @@ public class DailyFlightLogPrintService {
         context.setVariable("title", title);
         context.setVariable("subtitle", subtitle);
         context.setVariable("rows", flights.stream().map(this::toRow).toList());
+        context.setVariable("flightTotal", flights.stream()
+                .mapToInt(f -> f.getFlightCount() == null ? 1 : f.getFlightCount()).sum());
         context.setVariable("generatedAt", "Erstellt am " + LocalDateTime.now().format(DISPLAY_TIMESTAMP));
         return templateEngine.process("flight-log-print", context);
     }

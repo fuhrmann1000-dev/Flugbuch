@@ -28,6 +28,7 @@ import de.windenshelter.flugbuch.configuration.print.PrintProperties;
 import de.windenshelter.flugbuch.dto.FlightLogEntryDto;
 import de.windenshelter.flugbuch.dto.FlightSearchCriteria;
 import de.windenshelter.flugbuch.dto.PrintableFlightRow;
+import de.windenshelter.flugbuch.model.PrintCategory;
 
 /**
  * Plain Mockito unit tests for {@link DailyFlightLogPrintService} - no Spring
@@ -78,56 +79,77 @@ class DailyFlightLogPrintServiceTest {
     // generateDailyPrint
     // -------------------------------------------------------------------
 
-    @Test
-    void generateDailyPrint_withFlights_writesValidPdfNamedAfterTheDate() throws IOException {
-        initService();
-        LocalDate date = LocalDate.of(2026, 8, 18);
-        Page<FlightLogEntryDto> page = new PageImpl<>(List.of(sampleFlight()));
-        when(flightService.findAll(any(FlightSearchCriteria.class), eq(Pageable.unpaged()))).thenReturn(page);
+    private FlightLogEntryDto hangGliderFlight() {
+        FlightLogEntryDto dto = sampleFlight();
+        dto.setRegistration(null);
+        dto.setAircraftType("Drachen");
+        dto.setFlightCount(3);
+        return dto;
+    }
+
+    private void stubTemplate() {
         when(templateEngine.process(eq("flight-log-print"), any(IContext.class)))
                 .thenReturn("<html><body><h1>Flugbuch</h1></body></html>");
-
-        Path result = service.generateDailyPrint(date);
-
-        assertThat(result.getFileName().toString()).isEqualTo("flugbuch-2026-08-18.pdf");
-        assertThat(Files.exists(result)).isTrue();
-        byte[] bytes = Files.readAllBytes(result);
-        assertThat(new String(bytes, 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
     }
 
     @Test
-    void generateDailyPrint_noFlights_stillWritesAPdf() throws IOException {
+    void generateDailyPrints_bothGroups_writesTwoValidPdfs() throws IOException {
         initService();
-        LocalDate date = LocalDate.of(2026, 8, 19);
+        when(flightService.findAll(any(FlightSearchCriteria.class), eq(Pageable.unpaged())))
+                .thenReturn(new PageImpl<>(List.of(sampleFlight(), hangGliderFlight())));
+        stubTemplate();
+
+        List<DailyFlightLogPrintService.GeneratedPrint> prints = service.generateDailyPrints(LocalDate.of(2026, 8, 18));
+
+        assertThat(prints).extracting(p -> p.file().getFileName().toString())
+                .containsExactly("flugbuch-2026-08-18-ul.pdf", "flugbuch-2026-08-18-hg-gs.pdf");
+        for (DailyFlightLogPrintService.GeneratedPrint p : prints) {
+            byte[] bytes = Files.readAllBytes(p.file());
+            assertThat(new String(bytes, 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+            assertThat(p.flightCount()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void generateDailyPrints_onlyHangGliders_writesOnePdf() throws IOException {
+        initService();
+        when(flightService.findAll(any(FlightSearchCriteria.class), eq(Pageable.unpaged())))
+                .thenReturn(new PageImpl<>(List.of(hangGliderFlight())));
+        stubTemplate();
+
+        List<DailyFlightLogPrintService.GeneratedPrint> prints = service.generateDailyPrints(LocalDate.of(2026, 8, 18));
+
+        assertThat(prints).singleElement().satisfies(p -> assertThat(p.category()).isEqualTo(PrintCategory.HG_GS));
+    }
+
+    @Test
+    void generateDailyPrints_noFlights_writesNothing() throws IOException {
+        initService();
         when(flightService.findAll(any(FlightSearchCriteria.class), eq(Pageable.unpaged())))
                 .thenReturn(Page.empty());
-        when(templateEngine.process(eq("flight-log-print"), any(IContext.class)))
-                .thenReturn("<html><body>Keine Flüge an diesem Tag.</body></html>");
 
-        Path result = service.generateDailyPrint(date);
-
-        assertThat(Files.exists(result)).isTrue();
-        byte[] bytes = Files.readAllBytes(result);
-        assertThat(new String(bytes, 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+        assertThat(service.generateDailyPrints(LocalDate.of(2026, 8, 19))).isEmpty();
+        try (var files = Files.list(tempDir)) {
+            assertThat(files).isEmpty();
+        }
     }
 
     @Test
-    void generateDailyPrint_passesFormattedRowsAndDateToTheTemplate() throws IOException {
+    void generateDailyPrints_passesTitleRowsAndTotalToTheTemplate() throws IOException {
         initService();
-        LocalDate date = LocalDate.of(2026, 8, 18);
-        Page<FlightLogEntryDto> page = new PageImpl<>(List.of(sampleFlight()));
-        when(flightService.findAll(any(FlightSearchCriteria.class), eq(Pageable.unpaged()))).thenReturn(page);
-        when(templateEngine.process(eq("flight-log-print"), any(IContext.class)))
-                .thenReturn("<html><body>irrelevant for this test</body></html>");
+        when(flightService.findAll(any(FlightSearchCriteria.class), eq(Pageable.unpaged())))
+                .thenReturn(new PageImpl<>(List.of(sampleFlight())));
+        stubTemplate();
 
-        service.generateDailyPrint(date);
+        service.generateDailyPrints(LocalDate.of(2026, 8, 18));
 
         ArgumentCaptor<Context> contextCaptor = ArgumentCaptor.forClass(Context.class);
         org.mockito.Mockito.verify(templateEngine).process(eq("flight-log-print"), contextCaptor.capture());
         Context context = contextCaptor.getValue();
 
-        assertThat(context.getVariable("title")).isEqualTo("Flugbuch - Tagesauszug");
-        assertThat(context.getVariable("subtitle")).isEqualTo("18.08.2026");
+        assertThat(context.getVariable("title")).isEqualTo("Flugbuch UL");
+        assertThat(context.getVariable("subtitle")).isEqualTo("18.08.2026 - Altes Lager (EDPU)");
+        assertThat(context.getVariable("flightTotal")).isEqualTo(1);
 
         @SuppressWarnings("unchecked")
         List<PrintableFlightRow> rows = (List<PrintableFlightRow>) context.getVariable("rows");
@@ -139,25 +161,22 @@ class DailyFlightLogPrintServiceTest {
         assertThat(row.getPilot()).isEqualTo("Max Mustermann");
         assertThat(row.getGuests()).isEqualTo("0");
         assertThat(row.getRoute()).isEqualTo("EDKA -> EDKA");
-        // Fields left null on the DTO (towedAircraft, amount, remarks, ...) must
-        // become the "-" placeholder rather than the literal string "null".
         assertThat(row.getTowedAircraft()).isEqualTo("-");
         assertThat(row.getAmount()).isEqualTo("-");
         assertThat(row.getRemarks()).isEqualTo("-");
     }
 
     @Test
-    void generateDailyPrint_createsOutputDirectoryIfMissing() throws IOException {
+    void generateDailyPrints_createsOutputDirectoryIfMissing() throws IOException {
         printProperties.setOutputDirectory(tempDir.resolve("nested/print-dir").toString());
         service = new DailyFlightLogPrintService(flightService, templateEngine, printProperties);
         when(flightService.findAll(any(FlightSearchCriteria.class), eq(Pageable.unpaged())))
-                .thenReturn(Page.empty());
-        when(templateEngine.process(eq("flight-log-print"), any(IContext.class)))
-                .thenReturn("<html><body>empty</body></html>");
+                .thenReturn(new PageImpl<>(List.of(hangGliderFlight())));
+        stubTemplate();
 
-        Path result = service.generateDailyPrint(LocalDate.of(2026, 8, 20));
+        List<DailyFlightLogPrintService.GeneratedPrint> prints = service.generateDailyPrints(LocalDate.of(2026, 8, 20));
 
-        assertThat(Files.exists(result)).isTrue();
+        assertThat(Files.exists(prints.getFirst().file())).isTrue();
     }
 
     // -------------------------------------------------------------------

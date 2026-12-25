@@ -108,6 +108,8 @@ public class SecurityConfig {
                                 .hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/helpers").hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/helpers/**").hasAnyRole("ORGANIZER", "ADMIN")
+                        // Print computer on the airfield: own token, checked in the controller (ticket #68).
+                        .requestMatchers("/api/v1/print-client/**").permitAll()
                         // Connection settings for FTP and mail (ticket #74).
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         // Manual Schleppkladde FTP import (ticket #69).
