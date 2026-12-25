@@ -1,0 +1,79 @@
+package de.windenshelter.flugbuch.service.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import de.windenshelter.flugbuch.dto.FlightLogEntryDto;
+import de.windenshelter.flugbuch.dto.FlightSearchCriteria;
+import de.windenshelter.flugbuch.model.PrintCategory;
+import de.windenshelter.flugbuch.service.DailyFlightLogPrintService;
+import de.windenshelter.flugbuch.service.FlightService;
+
+/**
+ * Renders both real printout templates (UL, HG/GS) with the real Thymeleaf
+ * engine and OpenHTMLtoPDF, so a broken expression in a template fails here
+ * and not at 23:00 in production (ticket #68).
+ */
+@SpringBootTest(properties = "print.output-directory=${java.io.tmpdir}/flugbuch-template-test")
+class DailyPrintTemplatesIntegrationTest {
+
+    @Autowired
+    private DailyFlightLogPrintService service;
+    @MockitoBean
+    private FlightService flightService;
+
+    private static FlightLogEntryDto flight(String registration, String towed, Integer towHeight, String remarks) {
+        FlightLogEntryDto dto = new FlightLogEntryDto();
+        dto.setDate(LocalDate.of(2027, 7, 26));
+        dto.setStartTime(LocalTime.of(9, 30));
+        dto.setLandingTime(LocalTime.of(9, 52));
+        dto.setAircraftType(registration == null ? "Drachen" : "Ikarus C42");
+        dto.setRegistration(registration);
+        dto.setPilot("Erika Musterfrau");
+        dto.setGuests(registration == null ? 0 : 1);
+        dto.setFlightType("Schlepp");
+        dto.setDepartureAirfield("EDPU");
+        dto.setDestinationAirfield("EDPU");
+        dto.setFlightDirector("Hans Beispiel");
+        dto.setTowedAircraft(towed);
+        dto.setTowHeight(towHeight);
+        dto.setAmount(registration == null ? null : 25.0);
+        dto.setRemarks(remarks);
+        dto.setFlightCount(1);
+        return dto;
+    }
+
+    @Test
+    void bothLayoutsRenderToPdf() throws Exception {
+        given(flightService.findAll(any(FlightSearchCriteria.class), any(Pageable.class))).willReturn(new PageImpl<>(List.of(
+                flight("D-MXYZ", "Jonas Probe", 600, "Seitenwind"),
+                flight("D-MABC", null, null, null),
+                flight(null, "D-MXYZ", 500, "Erster Alleinflug"),
+                flight(null, null, null, null))));
+
+        List<DailyFlightLogPrintService.GeneratedPrint> prints = service.generateDailyPrints(LocalDate.of(2027, 7, 26));
+
+        assertThat(prints).extracting(DailyFlightLogPrintService.GeneratedPrint::category)
+                .containsExactlyInAnyOrder(PrintCategory.UL, PrintCategory.HG_GS);
+        for (DailyFlightLogPrintService.GeneratedPrint print : prints) {
+            byte[] bytes = Files.readAllBytes(print.file());
+            assertThat(new String(bytes, 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+            assertThat(bytes.length).isGreaterThan(1000);
+            assertThat(print.flightCount()).isEqualTo(2);
+        }
+    }
+}

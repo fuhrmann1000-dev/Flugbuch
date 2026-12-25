@@ -9,15 +9,22 @@ import de.windenshelter.flugbuch.dto.FlightLogEntryDto;
  */
 public enum PrintCategory {
 
-    UL("ul", "Flugbuch UL"),
-    HG_GS("hg-gs", "Flugbuch Drachen/Gleitschirm");
+    UL("ul", "Flugbuch UL", "flight-log-ul"),
+    HG_GS("hg-gs", "Flugbuch Drachen/Gleitschirm", "flight-log-hg-gs");
 
     private final String fileSuffix;
     private final String title;
+    private final String template;
 
-    PrintCategory(String fileSuffix, String title) {
+    PrintCategory(String fileSuffix, String title, String template) {
         this.fileSuffix = fileSuffix;
         this.title = title;
+        this.template = template;
+    }
+
+    /** Thymeleaf template of this group's printout: each has its own layout. */
+    public String template() {
+        return template;
     }
 
     public String fileSuffix() {

@@ -88,7 +88,7 @@ class DailyFlightLogPrintServiceTest {
     }
 
     private void stubTemplate() {
-        when(templateEngine.process(eq("flight-log-cards"), any(IContext.class)))
+        when(templateEngine.process(org.mockito.ArgumentMatchers.startsWith("flight-log-"), any(IContext.class)))
                 .thenReturn("<html><body><h1>Flugbuch</h1></body></html>");
     }
 
@@ -120,6 +120,7 @@ class DailyFlightLogPrintServiceTest {
         List<DailyFlightLogPrintService.GeneratedPrint> prints = service.generateDailyPrints(LocalDate.of(2026, 8, 18));
 
         assertThat(prints).singleElement().satisfies(p -> assertThat(p.category()).isEqualTo(PrintCategory.HG_GS));
+        org.mockito.Mockito.verify(templateEngine).process(eq("flight-log-hg-gs"), any(IContext.class));
     }
 
     @Test
@@ -144,7 +145,7 @@ class DailyFlightLogPrintServiceTest {
         service.generateDailyPrints(LocalDate.of(2026, 8, 18));
 
         ArgumentCaptor<Context> contextCaptor = ArgumentCaptor.forClass(Context.class);
-        org.mockito.Mockito.verify(templateEngine).process(eq("flight-log-cards"), contextCaptor.capture());
+        org.mockito.Mockito.verify(templateEngine).process(eq("flight-log-ul"), contextCaptor.capture());
         Context context = contextCaptor.getValue();
 
         assertThat(context.getVariable("title")).isEqualTo("Flugbuch UL");
