@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<!--
+  Daily printout for hang glider and paraglider flights (ticket #68), A4
+  landscape. Every flight fills one full line of the page in large type. The
+  pilot is the main column; launch method and tow height matter more here
+  than registration or route. UL flights: flight-log-ul.html.
+-->
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Flugbuch Drachen/Gleitschirm</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 10mm 8mm 14mm 8mm;
+            @bottom-left {
+                content: element(pageFooter);
+            }
+            @bottom-right {
+                content: "Seite " counter(page) " von " counter(pages);
+                font-family: "DejaVu Sans", Helvetica, Arial, sans-serif;
+                font-size: 10pt;
+                color: #444;
+            }
+        }
+
+        body {
+            font-family: "DejaVu Sans", Helvetica, Arial, sans-serif;
+            font-size: 13pt;
+            color: #111;
+            margin: 0;
+        }
+
+        .page-footer {
+            position: running(pageFooter);
+            font-size: 10pt;
+            color: #444;
+        }
+
+        .head {
+            margin: 0 0 3mm 0;
+        }
+
+        h1 {
+            display: inline;
+            font-size: 22pt;
+            margin: 0;
+        }
+
+        .subtitle {
+            font-size: 15pt;
+            margin-left: 6mm;
+        }
+
+        .total {
+            float: right;
+            font-size: 15pt;
+            font-weight: bold;
+        }
+
+        /* One flight = one full-width line of the page (ticket #68). */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            -fs-table-paginate: paginate;
+        }
+
+        thead {
+            display: table-header-group;
+        }
+
+        th {
+            font-size: 10pt;
+            font-weight: normal;
+            color: #333;
+            text-align: left;
+            padding: 1.5mm 2mm;
+            border-bottom: 1.2pt solid #111;
+        }
+
+        tr {
+            page-break-inside: avoid;
+        }
+
+        td {
+            padding: 3mm 2mm;
+            vertical-align: top;
+            border-bottom: 0.6pt solid #888;
+            word-wrap: break-word;
+        }
+
+        tbody tr:nth-child(even) td {
+            background-color: #efefef;
+        }
+
+        .no {
+            font-size: 11pt;
+            color: #444;
+        }
+
+        .time {
+            font-size: 15pt;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .strong {
+            font-size: 13pt;
+            font-weight: bold;
+        }
+
+        .small {
+            display: block;
+            font-size: 11pt;
+            color: #333;
+            margin-top: 0.5mm;
+        }
+    </style>
+</head>
+<body>
+    <div class="page-footer" th:text="${title} + ' - ' + ${subtitle} + ' - ' + ${generatedAt}">footer</div>
+
+    <div class="head">
+        <span class="total" th:text="'Flüge: ' + ${#lists.size(rows)}">Flüge: 0</span>
+        <h1 th:text="${title}">Flugbuch Drachen/Gleitschirm</h1>
+        <span class="subtitle" th:text="${subtitle}">01.01.2026 - Altes Lager (EDPU)</span>
+    </div>
+
+    <table>
+        <colgroup>
+            <col style="width: 9mm"/>
+            <col style="width: 46mm"/>
+            <col style="width: 62mm"/>
+            <col style="width: 38mm"/>
+            <col style="width: 32mm"/>
+            <col style="width: 22mm"/>
+            <col style="width: 32mm"/>
+            <col/>
+        </colgroup>
+        <thead>
+            <tr>
+                <th style="width: 9mm">Nr.</th>
+                <th style="width: 46mm">Start - Landung</th>
+                <th style="width: 62mm">Pilot</th>
+                <th style="width: 38mm">Gerät</th>
+                <th style="width: 32mm">Startart</th>
+                <th style="width: 22mm">Höhe</th>
+                <th style="width: 32mm">Flugleiter</th>
+                <th>Schlepp-UL / Winde / Bemerkung</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="row, it : ${rows}">
+                <td class="no" th:text="${it.count}">1</td>
+                <td class="time" th:text="${row.timeRange}">09:30 - 09:58</td>
+                <td>
+                    <span class="strong" th:text="${row.pilot}">Erika Musterfrau</span>
+                    <span class="small" th:if="${row.guests != '-' and row.guests != '0'}"
+                          th:text="'Begleiter/Passagier: ' + ${row.guests}">Passagier</span>
+                </td>
+                <td th:text="${row.aircraftType}">Drachen</td>
+                <td th:text="${row.flightType}">Winde</td>
+                <td th:text="${row.towHeight != '-'} ? ${row.towHeight} + ' m' : '-'">300 m</td>
+                <td th:text="${row.flightDirector}">Hans Beispiel</td>
+                <td>
+                    <span th:if="${row.towedAircraft != '-'}" th:text="${row.towedAircraft}">D-MXYZ</span>
+                    <span class="small" th:if="${row.remarks != '-'}" th:text="${row.remarks}">Bemerkung</span>
+                    <span class="small" th:if="${row.amount != '-'}" th:text="${row.amount} + ' EUR'">10.00 EUR</span>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>

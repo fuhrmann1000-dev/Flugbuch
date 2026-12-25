@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-config';
 import {
-    ConnectionTestResult, FtpSettings, FtpSettingsRequest, MailSettings, MailSettingsRequest,
+    ConnectionTestResult, FtpSettings, FtpSettingsRequest, MailSettings, MailSettingsRequest, PrintJob, PrintSettings,
 } from '../models/settings.model';
 
 /** Talks to /api/v1/admin/settings (ticket #74) - ADMIN only. */
@@ -44,5 +44,28 @@ export class AdminSettingsService {
 
     public testMail(to: string): Observable<ConnectionTestResult> {
         return this.httpClient.post<ConnectionTestResult>(`${this.apiBaseUrl}/mail/test`, { to });
+    }
+
+    // ---- Daily printout (ticket #68) ----
+
+    public getPrint(): Observable<PrintSettings> {
+        return this.httpClient.get<PrintSettings>(`${API_BASE_URL}/admin/print/settings`);
+    }
+
+    public savePrint(enabled: boolean, failureMailTo: string | null): Observable<PrintSettings> {
+        return this.httpClient.put<PrintSettings>(`${API_BASE_URL}/admin/print/settings`, { enabled, failureMailTo });
+    }
+
+    /** New token for the print computer; returned once, never again. */
+    public newPrintToken(): Observable<{ token: string }> {
+        return this.httpClient.post<{ token: string }>(`${API_BASE_URL}/admin/print/token`, {});
+    }
+
+    public getPrintJobs(): Observable<PrintJob[]> {
+        return this.httpClient.get<PrintJob[]>(`${API_BASE_URL}/admin/print/jobs`);
+    }
+
+    public reprint(date: string): Observable<PrintJob[]> {
+        return this.httpClient.post<PrintJob[]>(`${API_BASE_URL}/admin/print/jobs`, {}, { params: { date } });
     }
 }
