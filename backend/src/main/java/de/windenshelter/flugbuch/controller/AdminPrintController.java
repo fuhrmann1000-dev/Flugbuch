@@ -23,8 +23,10 @@ import de.windenshelter.flugbuch.service.PrintClientSettingsService;
 import de.windenshelter.flugbuch.service.PrintJobService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /** Admin side of the daily printout (ticket #68). ADMIN only via /api/v1/admin/**. */
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/admin/print")
 @RequiredArgsConstructor
@@ -58,7 +60,12 @@ public class AdminPrintController {
     @PostMapping("/jobs")
     public List<PrintJobDto> reprint(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date)
             throws IOException {
-        return printJobService.createJobs(date).stream().map(PrintJobDto::of).toList();
+        try {
+            return printJobService.createJobs(date).stream().map(PrintJobDto::of).toList();
+        } catch (IOException | RuntimeException e) {
+            log.error("Printout for {} could not be created: {}", date, e.getMessage(), e);
+            throw e;
+        }
     }
 
     private static PrintSettingsDto toDto(PrintClientSettings s) {
