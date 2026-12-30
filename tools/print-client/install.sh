@@ -22,7 +22,7 @@ URL=${URL:-https://flugbuch.windenshelter.de}
 printf 'FLUGBUCH_URL=%s\nPRINTER=%s\n' "$URL" "$PRINTER" > /etc/flugbuch-print/config
 chmod 640 /etc/flugbuch-print/config; chgrp flugbuch-print /etc/flugbuch-print/config
 
-read -r -s -p "Token aus dem Flugbuch (Verbindungen → Druckrechner): " TOKEN; echo
+read -r -s -p "Token aus dem Flugbuch (Verbindungen → Tagesausdruck → Neues Token): " TOKEN; echo
 printf '%s\n' "$TOKEN" > /etc/flugbuch-print/token; unset TOKEN
 chmod 640 /etc/flugbuch-print/token; chgrp flugbuch-print /etc/flugbuch-print/token
 

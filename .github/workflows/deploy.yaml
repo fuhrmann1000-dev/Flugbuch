@@ -160,6 +160,11 @@ jobs:
             trap 'docker logout ghcr.io >/dev/null' EXIT
             ${COMPOSE} pull --quiet
             ${COMPOSE} up -d --no-build --remove-orphans
+            # Die Datenordner werden vom SSH-Benutzer angelegt, das Backend läuft im
+            # Container aber als "spring" und muss dort Dateien schreiben
+            # (FTP-Downloads, Tagesausdrucke). Sonst scheitern Import und Druck.
+            docker exec -u root "flugbuch-${TARGET}-flugbuch-backend-1" \
+              chown -R spring:spring /app/import /app/print
             docker image prune -f
           "
 

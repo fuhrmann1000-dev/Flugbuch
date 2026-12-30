@@ -389,6 +389,7 @@
     "PRINT_ROWS": "Einträge",
     "PRINT_STATUS": "Status",
     "PRINT_WAITING": "wartet auf Abholung",
-    "PRINT_MAILED": "nicht abgeholt, Mail verschickt"
+    "PRINT_MAILED": "nicht abgeholt, Mail verschickt",
+    "PRINT_FAILED": "Der Ausdruck konnte nicht erstellt werden. Details stehen im Server-Log."
   }
 }

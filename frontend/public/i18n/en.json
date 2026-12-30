@@ -389,6 +389,7 @@
     "PRINT_ROWS": "Entries",
     "PRINT_STATUS": "Status",
     "PRINT_WAITING": "waiting to be fetched",
-    "PRINT_MAILED": "not fetched, mail sent"
+    "PRINT_MAILED": "not fetched, mail sent",
+    "PRINT_FAILED": "The printout could not be created. See the server log for details."
   }
 }
