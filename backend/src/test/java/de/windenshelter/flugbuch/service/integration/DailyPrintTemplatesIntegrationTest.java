@@ -38,7 +38,7 @@ class DailyPrintTemplatesIntegrationTest {
 
     private static FlightLogEntryDto flight(String registration, String towed, Integer towHeight, String remarks) {
         FlightLogEntryDto dto = new FlightLogEntryDto();
-        dto.setDate(LocalDate.of(2027, 7, 26));
+        dto.setDate(LocalDate.of(2026, 7, 26));
         dto.setStartTime(LocalTime.of(9, 30));
         dto.setLandingTime(LocalTime.of(9, 52));
         dto.setAircraftType(registration == null ? "Drachen" : "Ikarus C42");
@@ -65,7 +65,7 @@ class DailyPrintTemplatesIntegrationTest {
                 flight(null, "D-MXYZ", 500, "Erster Alleinflug"),
                 flight(null, null, null, null))));
 
-        List<DailyFlightLogPrintService.GeneratedPrint> prints = service.generateDailyPrints(LocalDate.of(2027, 7, 26));
+        List<DailyFlightLogPrintService.GeneratedPrint> prints = service.generateDailyPrints(LocalDate.of(2026, 7, 26));
 
         assertThat(prints).extracting(DailyFlightLogPrintService.GeneratedPrint::category)
                 .containsExactlyInAnyOrder(PrintCategory.UL, PrintCategory.HG_GS);
@@ -80,7 +80,7 @@ class DailyPrintTemplatesIntegrationTest {
     @Test
     void periodPrintoutRendersEveryDayOfTheGroup() throws Exception {
         FlightLogEntryDto secondDay = flight(null, "GSW 1", null, "Windenfahrer: Hans Beispiel");
-        secondDay.setDate(LocalDate.of(2027, 7, 27));
+        secondDay.setDate(LocalDate.of(2026, 7, 27));
         secondDay.setLandingTime(null);
         given(flightService.findAll(any(FlightSearchCriteria.class), any(Pageable.class))).willReturn(new PageImpl<>(List.of(
                 flight(null, null, null, null),
@@ -88,10 +88,34 @@ class DailyPrintTemplatesIntegrationTest {
                 secondDay)));
 
         DailyFlightLogPrintService.RangePrint print = service.generateRangePdf(
-                LocalDate.of(2027, 7, 1), LocalDate.of(2027, 7, 31), PrintCategory.HG_GS);
+                LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31), PrintCategory.HG_GS);
 
         assertThat(print.dayCount()).isEqualTo(2);
         assertThat(print.flightCount()).isEqualTo(2);
         assertThat(new String(print.pdf(), 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+    }
+
+    @Test
+    void from2027OneCombinedPrintoutWithAllFlights() throws Exception {
+        FlightLogEntryDto ul = flight("D-MXYZ", "Jonas Probe", 600, "Seitenwind");
+        FlightLogEntryDto winch = flight(null, "GSW 1", null, "Windenfahrer: Hans Beispiel");
+        FlightLogEntryDto school = flight(null, null, null, null);
+        for (FlightLogEntryDto f : List.of(ul, winch, school)) {
+            f.setDate(LocalDate.of(2027, 5, 1));
+        }
+        winch.setLandingTime(null);
+        school.setStartTime(null);
+        school.setLandingTime(null);
+        given(flightService.findAll(any(FlightSearchCriteria.class), any(Pageable.class)))
+                .willReturn(new PageImpl<>(List.of(school, ul, winch)));
+
+        List<DailyFlightLogPrintService.GeneratedPrint> prints = service.generateDailyPrints(LocalDate.of(2027, 5, 1));
+
+        assertThat(prints).hasSize(1);
+        assertThat(prints.get(0).category()).isEqualTo(PrintCategory.ALL);
+        assertThat(prints.get(0).flightCount()).isEqualTo(3);
+        assertThat(prints.get(0).file().getFileName().toString()).isEqualTo("flugbuch-2027-05-01-alle.pdf");
+        byte[] bytes = Files.readAllBytes(prints.get(0).file());
+        assertThat(new String(bytes, 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
     }
 }

@@ -70,7 +70,7 @@ export class AdminSettingsService {
     }
 
     /** One PDF over a period, every flying day on a new page (ticket #81). */
-    public rangePdf(from: string, to: string, category: 'HG_GS' | 'UL'): Observable<Blob> {
+    public rangePdf(from: string, to: string, category: 'ALL' | 'HG_GS' | 'UL'): Observable<Blob> {
         return this.httpClient.get(`${API_BASE_URL}/admin/print/range`,
             { params: { from, to, category }, responseType: 'blob' });
     }

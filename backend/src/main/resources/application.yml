@@ -82,6 +82,8 @@ ftp:
 # (see docker-compose.yml).
 print:
     output-directory: ${PRINT_OUTPUT_DIRECTORY:/app/print}
+    # From this day on all flights of a day go onto one printout (ticket #85).
+    combined-from: 2027-01-01
 
 # "Forgot password" reset tokens: how long a link stays valid, where the
 # frontend's reset page lives (used to build the link sent by email), and

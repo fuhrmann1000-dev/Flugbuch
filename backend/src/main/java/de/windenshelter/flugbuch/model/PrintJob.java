@@ -37,8 +37,9 @@ public class PrintJob {
     @Column(nullable = false)
     private LocalDate flightDate;
 
+    // varchar instead of a MySQL ENUM, so a new group needs no schema change (ticket #85).
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20)")
     private PrintCategory category;
 
     /** File name inside print.output-directory. */

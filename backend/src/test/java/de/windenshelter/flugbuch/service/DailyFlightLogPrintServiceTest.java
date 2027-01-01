@@ -215,4 +215,45 @@ class DailyFlightLogPrintServiceTest {
         assertThat(context.getVariable("title")).isEqualTo("Flugbuch - Jahresauszug 2026");
         assertThat(context.getVariable("subtitle")).isEqualTo("Zeitraum: 01.01.2026 - 31.12.2026");
     }
+
+    @Test
+    void generateDailyPrints_from2027_allFlightsOnOnePrintoutInTimeOrder() throws IOException {
+        initService();
+        FlightLogEntryDto late = sampleFlight();
+        late.setStartTime(LocalTime.of(14, 0));
+        late.setLandingTime(LocalTime.of(14, 30));
+        FlightLogEntryDto early = hangGliderFlight();
+        early.setStartTime(LocalTime.of(8, 15));
+        FlightLogEntryDto noTime = hangGliderFlight();
+        noTime.setStartTime(null);
+        noTime.setLandingTime(null);
+        noTime.setPilot("Ohne Zeit");
+        when(flightService.findAll(any(FlightSearchCriteria.class), eq(Pageable.unpaged())))
+                .thenReturn(new PageImpl<>(List.of(noTime, late, early)));
+        stubTemplate();
+
+        List<DailyFlightLogPrintService.GeneratedPrint> prints = service.generateDailyPrints(LocalDate.of(2027, 3, 1));
+
+        assertThat(prints).extracting(p -> p.file().getFileName().toString())
+                .containsExactly("flugbuch-2027-03-01-alle.pdf");
+        ArgumentCaptor<Context> contextCaptor = ArgumentCaptor.forClass(Context.class);
+        org.mockito.Mockito.verify(templateEngine).process(eq("flight-log-all"), contextCaptor.capture());
+        assertThat(contextCaptor.getValue().getVariable("title")).isEqualTo("Flugbuch");
+        @SuppressWarnings("unchecked")
+        List<PrintableFlightRow> rows = (List<PrintableFlightRow>) contextCaptor.getValue().getVariable("rows");
+        assertThat(rows).extracting(PrintableFlightRow::getTimeRange)
+                .containsExactly("08:15 - 09:58", "14:00 - 14:30", "-");
+    }
+
+    @Test
+    void generateDailyPrints_before2027_staysSeparated() throws IOException {
+        initService();
+        when(flightService.findAll(any(FlightSearchCriteria.class), eq(Pageable.unpaged())))
+                .thenReturn(new PageImpl<>(List.of(sampleFlight(), hangGliderFlight())));
+        stubTemplate();
+
+        assertThat(service.generateDailyPrints(LocalDate.of(2026, 12, 31)))
+                .extracting(DailyFlightLogPrintService.GeneratedPrint::category)
+                .containsExactly(PrintCategory.UL, PrintCategory.HG_GS);
+    }
 }

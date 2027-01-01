@@ -374,7 +374,7 @@
     "RESET": "Reset to server configuration",
     "RESET_CONFIRM": "Delete the values saved in the app and use the server configuration (.env) again?",
     "PRINT_TITLE": "Daily printout in the briefing room",
-    "PRINT_ENABLED": "Daily printout active (23:00, UL and hang glider/paraglider separately, only on days with flights)",
+    "PRINT_ENABLED": "Daily printout active (23:00, only on days with flights, all flights in time order on one printout)",
     "PRINT_LAST_SEEN": "Print computer last seen",
     "PRINT_NEVER": "never",
     "PRINT_TOKEN_SET": "token issued",
@@ -401,8 +401,9 @@
     "PRINT_GROUP_UL": "UL",
     "PRINT_RANGE_DOWNLOAD": "Download PDF",
     "PRINT_RANGE_SEND": "Send to printer",
-    "PRINT_RANGE_HINT": "Every flying day starts on a new page. \"Send to printer\" creates one job per flying day and group for the computer in the briefing room.",
+    "PRINT_RANGE_HINT": "Every flying day starts on a new page. From 2027 on, \"Send to printer\" creates one printout per flying day with all flights; for earlier days one for UL and one for hang glider/paraglider.",
     "PRINT_RANGE_CONFIRM": "Send every flying day of this period to the printer in the briefing room?",
-    "PRINT_NO_FLIGHTS_RANGE": "There are no flights of this group in this period."
+    "PRINT_NO_FLIGHTS_RANGE": "There are no flights of this group in this period.",
+    "PRINT_GROUP_ALL": "All (in time order)"
   }
 }

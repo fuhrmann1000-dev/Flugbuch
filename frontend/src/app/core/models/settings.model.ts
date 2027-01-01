@@ -72,7 +72,7 @@ export interface PrintSettings {
 export interface PrintJob {
     id: number;
     flightDate: string;
-    category: 'UL' | 'HG_GS';
+    category: 'UL' | 'HG_GS' | 'ALL';
     title: string;
     fileName: string;
     flightCount: number;
