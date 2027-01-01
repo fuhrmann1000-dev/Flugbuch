@@ -150,7 +150,8 @@
     "LAST_BACKUP": "Last Backup",
     "BACKUP_BUTTON": "Create Backup Now",
     "IMPORT_SCHLEPPKLADDE_TAB": "Towing log",
-    "DROP_SUB_SCHLEPPKLADDE": "CSV export of the towing log with all winch launches. Launches already stored are skipped."
+    "DROP_SUB_SCHLEPPKLADDE": "CSV export of the towing log with all winch launches. Launches already stored are skipped.",
+    "WRONG_FORMAT_SCHLEPPKLADDE": "This is a towing log export. Please choose the \"Towing log\" tab above and upload the file there."
   },
   "FLIGHT_ENTRY": {
     "NEW_TITLE": "Add New Flight",
