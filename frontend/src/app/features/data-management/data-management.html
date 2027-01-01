@@ -22,14 +22,14 @@
                 <!-- Mode Switch -->
                 <div class="dm-tabs">
                     <button class="dm-tab" [class.active]="importMode === 'csv'"
-                        (click)="importMode = 'csv'">{{ 'DATA_MANAGEMENT.IMPORT_CSV_TAB' | translate }}</button>
+                        (click)="setImportMode('csv')">{{ 'DATA_MANAGEMENT.IMPORT_CSV_TAB' | translate }}</button>
                     @if (isAdmin) {
                     <button class="dm-tab" [class.active]="importMode === 'schleppkladde'"
-                        (click)="importMode = 'schleppkladde'; importFile = null; importPreview.set([])">
+                        (click)="setImportMode('schleppkladde')">
                         {{ 'DATA_MANAGEMENT.IMPORT_SCHLEPPKLADDE_TAB' | translate }}</button>
                     }
                     <button class="dm-tab" [class.active]="importMode === 'backup'"
-                        (click)="importMode = 'backup'">{{ 'DATA_MANAGEMENT.IMPORT_BACKUP_TAB' | translate }}</button>
+                        (click)="setImportMode('backup')">{{ 'DATA_MANAGEMENT.IMPORT_BACKUP_TAB' | translate }}</button>
                 </div>
 
                 <!-- Drop Zone -->
@@ -54,24 +54,19 @@
                 </div>
 
                 <!-- Preview -->
-                @if (importPreview().length > 0) {
+                @if (wrongFormatHint()) {
+                <div class="dm-banner dm-error">⚠ {{ 'DATA_MANAGEMENT.WRONG_FORMAT_SCHLEPPKLADDE' | translate }}</div>
+                }
+                @if (importPreview(); as preview) {
                 <div class="dm-preview">
                     <p class="dm-preview-title">{{ 'DATA_MANAGEMENT.PREVIEW_TITLE' | translate }}</p>
                     <div class="dm-preview-scroll">
                         <table class="dm-preview-table">
                             <thead>
-                                <tr>
-                                    <th>{{ 'DASHBOARD.TABLE_DATE' | translate }}</th>
-                                    <th>{{ 'DATA_MANAGEMENT.TABLE_START' | translate }}</th>
-                                    <th>{{ 'DATA_MANAGEMENT.TABLE_LANDING' | translate }}</th>
-                                    <th>{{ 'DATA_MANAGEMENT.TABLE_REG' | translate }}</th>
-                                    <th>{{ 'DATA_MANAGEMENT.TABLE_MODEL' | translate }}</th>
-                                    <th>{{ 'DASHBOARD.TABLE_PILOT' | translate }}</th>
-                                    <th>{{ 'DASHBOARD.TABLE_TYPE' | translate }}</th>
-                                </tr>
+                                <tr>@for (h of preview.headers; track $index) { <th>{{ h }}</th> }</tr>
                             </thead>
                             <tbody>
-                                @for (row of importPreview(); track $index) {
+                                @for (row of preview.rows; track $index) {
                                 <tr>@for (cell of row; track $index) { <td>{{ cell }}</td> }</tr>
                                 }
                             </tbody>

@@ -150,7 +150,8 @@
     "LAST_BACKUP": "Letztes Backup",
     "BACKUP_BUTTON": "Backup jetzt erstellen",
     "IMPORT_SCHLEPPKLADDE_TAB": "Schleppkladde",
-    "DROP_SUB_SCHLEPPKLADDE": "CSV-Export der Schleppkladde mit allen Windenstarts. Schon vorhandene Starts werden übersprungen."
+    "DROP_SUB_SCHLEPPKLADDE": "CSV-Export der Schleppkladde mit allen Windenstarts. Schon vorhandene Starts werden übersprungen.",
+    "WRONG_FORMAT_SCHLEPPKLADDE": "Das ist ein Export der Schleppkladde. Bitte oben den Reiter „Schleppkladde“ wählen und die Datei dort hochladen."
   },
   "FLIGHT_ENTRY": {
     "NEW_TITLE": "Neuer Flugeintrag",

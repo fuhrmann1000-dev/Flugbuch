@@ -23,7 +23,9 @@ export class DataManagementComponent {
 
     // Import state
     public importFile: File | null = null;
-    public importPreview = signal<string[][]>([]);
+    public importPreview = signal<{ headers: string[]; rows: string[][] } | null>(null);
+    /** The file is a Schleppkladde export but the plain CSV tab is selected. */
+    public wrongFormatHint = signal(false);
     public importLoading = signal(false);
     public importSuccess = signal(false);
     public importResultMessage = signal('');
@@ -69,19 +71,80 @@ export class DataManagementComponent {
     }
 
     /** Shared by both the "browse" file input and drag-and-drop, so the two paths behave identically. */
+    /** Switching the tab starts over: the chosen file may not fit the new format. */
+    public setImportMode(mode: 'csv' | 'schleppkladde' | 'backup'): void {
+        this.importMode = mode;
+        this.importFile = null;
+        this.importPreview.set(null);
+        this.wrongFormatHint.set(false);
+        this.importError.set('');
+        this.importSuccess.set(false);
+    }
+
     private handleFile(file: File): void {
         this.importFile = file;
         this.importSuccess.set(false);
         this.importError.set('');
-        if (this.importMode === 'schleppkladde') {
-            this.importPreview.set([]);
+        this.importPreview.set(null);
+        this.wrongFormatHint.set(false);
+        if (this.importMode === 'backup') {
             return;
         }
-        this.importPreview.set([
-            ['01.05.2026', '12:00', '12:13', 'D-MVBO', 'Merlin 1200', 'Kienöl, Volkmar', 'Schlepp'],
-            ['01.05.2026', '11:18', '11:36', 'D-MVBO', 'Merlin 1200', 'Kienöl, Volkmar', 'Schlepp'],
-            ['09.04.2026', '16:50', '17:05', 'D-MVBO', 'Merlin 1200', 'Odening, Martin', 'Charter VFR'],
-        ]);
+        // Show the real first rows of the chosen file (the preview used to be a fixed sample).
+        file.slice(0, 64 * 1024).text().then(text => this.buildPreview(text));
+    }
+
+    /** Columns shown in the preview, by their name in the file's header. */
+    private static readonly PREVIEW_COLUMNS: Record<'csv' | 'schleppkladde', string[]> = {
+        csv: ['Datum', 'Startzeit', 'Landezeit', 'Kennzeichen', 'Muster', 'Pilot', 'Flugart'],
+        schleppkladde: ['Startzeitpunkt', 'Pilot', 'Flugprofil', 'Winde', 'Windenfahrer', 'Startleiter'],
+    };
+
+    private buildPreview(text: string): void {
+        const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim() !== '');
+        if (lines.length === 0 || this.importMode === 'backup') {
+            return;
+        }
+        const header = DataManagementComponent.splitCsv(lines[0]);
+        const isSchleppkladde = header.includes('Startzeitpunkt') && header.includes('ID');
+        this.wrongFormatHint.set(this.importMode === 'csv' && isSchleppkladde);
+
+        const wanted = DataManagementComponent.PREVIEW_COLUMNS[this.importMode];
+        let indexes = wanted.map(name => header.indexOf(name)).filter(i => i >= 0);
+        if (indexes.length === 0) {
+            indexes = header.slice(0, 7).map((_, i) => i);
+        }
+        const rows = lines.slice(1, 4).map(l => {
+            const cells = DataManagementComponent.splitCsv(l);
+            return indexes.map(i => cells[i] ?? '');
+        });
+        this.importPreview.set({ headers: indexes.map(i => header[i]), rows });
+    }
+
+    /** Splits one CSV line at ";" or "," (whichever the line uses), honouring quotes. */
+    private static splitCsv(line: string): string[] {
+        const separator = line.split(';').length >= line.split(',').length ? ';' : ',';
+        const cells: string[] = [];
+        let current = '';
+        let quoted = false;
+        for (let i = 0; i < line.length; i++) {
+            const c = line[i];
+            if (c === '"') {
+                if (quoted && line[i + 1] === '"') {
+                    current += '"';
+                    i++;
+                } else {
+                    quoted = !quoted;
+                }
+            } else if (c === separator && !quoted) {
+                cells.push(current.trim());
+                current = '';
+            } else {
+                current += c;
+            }
+        }
+        cells.push(current.trim());
+        return cells;
     }
 
     public startImport(): void {
@@ -97,7 +160,7 @@ export class DataManagementComponent {
                 this.importLoading.set(false);
                 this.importSuccess.set(true);
                 this.importResultMessage.set(
-                    this.translateService.instant('DATA_MANAGEMENT.IMPORT_SUCCESS', { count: this.importPreview().length })
+                    this.translateService.instant('DATA_MANAGEMENT.IMPORT_SUCCESS', { count: this.importPreview()?.rows.length ?? 0 })
                 );
             }, 1200);
             return;
