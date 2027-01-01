@@ -114,6 +114,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         // Manual Schleppkladde FTP import (ticket #69).
                         .requestMatchers(HttpMethod.POST, "/api/v1/imports/ftp").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/imports/schleppkladde").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 // Without this, Spring Security's default behaviour for a missing/invalid
                 // token is 403 Forbidden (it treats the request as an anonymous user that

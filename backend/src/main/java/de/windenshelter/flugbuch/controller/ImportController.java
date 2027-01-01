@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import de.windenshelter.flugbuch.dto.ImportResultDto;
 import de.windenshelter.flugbuch.model.StagingMainFlightLog;
 import de.windenshelter.flugbuch.service.MainFlightLogImportService;
+import de.windenshelter.flugbuch.service.SchleppkladdeImportService;
 import de.windenshelter.flugbuch.service.SchleppbetriebImportException;
 import de.windenshelter.flugbuch.service.support.ChunkedDeduplicatingSaver;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,7 @@ public class ImportController {
 
     private final MainFlightLogImportService mainFlightLogImportService;
     private final FlightLogFtpImportScheduler flightLogFtpImportScheduler;
+    private final SchleppkladdeImportService schleppkladdeImportService;
 
     /**
      * Starts the Schleppkladde FTP import by hand (ticket #69), e.g. after an
@@ -75,6 +77,26 @@ public class ImportController {
                     .skipped(result.skipped())
                     .build();
         } catch (SchleppbetriebImportException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The uploaded file could not be read");
+        }
+    }
+
+    /**
+     * Imports the Schleppkladde export with all winch launches (ticket #81).
+     * ADMIN only, see SecurityConfig. Uploading the same file again skips
+     * every launch that is already stored.
+     */
+    @PostMapping("/schleppkladde")
+    public ImportResultDto importSchleppkladde(@RequestParam("file") MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No file was uploaded");
+        }
+        try {
+            return schleppkladdeImportService.importFile(file.getInputStream());
+        } catch (SchleppbetriebImportException e) {
+            log.warn("Schleppkladde import rejected: {}", e.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The uploaded file could not be read");

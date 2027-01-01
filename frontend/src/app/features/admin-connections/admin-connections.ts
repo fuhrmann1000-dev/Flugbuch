@@ -49,6 +49,9 @@ export class AdminConnectionsComponent implements OnInit {
     public readonly printJobs = signal<PrintJob[]>([]);
     public readonly newToken = signal<string | null>(null);
     public reprintDate = '';
+    public rangeFrom = '';
+    public rangeTo = '';
+    public rangeCategory: 'HG_GS' | 'UL' = 'HG_GS';
     public readonly printMessage = signal<ConnectionTestResult | null>(null);
     public readonly printBusy = signal(false);
 
@@ -122,6 +125,51 @@ export class AdminConnectionsComponent implements OnInit {
             },
             error: () => this.printFail('CONNECTIONS.SAVE_FAILED')
         });
+    }
+
+    /** Downloads one PDF of the period, every flying day on a new page (ticket #81). */
+    public downloadRange(): void {
+        if (!this.rangeValid()) {
+            return;
+        }
+        this.printBusy.set(true);
+        this.service.rangePdf(this.rangeFrom, this.rangeTo, this.rangeCategory).subscribe({
+            next: blob => {
+                this.printBusy.set(false);
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `flugbuch-${this.rangeFrom}-bis-${this.rangeTo}-${this.rangeCategory === 'UL' ? 'ul' : 'hg-gs'}.pdf`;
+                link.click();
+                URL.revokeObjectURL(url);
+                this.printMessage.set(null);
+            },
+            error: (e: HttpErrorResponse) => this.printFail(e.status === 404 ? 'CONNECTIONS.PRINT_NO_FLIGHTS_RANGE' : 'CONNECTIONS.PRINT_FAILED')
+        });
+    }
+
+    /** Sends every flying day of the period to the print computer (ticket #81). */
+    public printRange(): void {
+        if (!this.rangeValid() || !window.confirm(this.translate.instant('CONNECTIONS.PRINT_RANGE_CONFIRM'))) {
+            return;
+        }
+        this.printBusy.set(true);
+        this.service.printRange(this.rangeFrom, this.rangeTo).subscribe({
+            next: jobs => {
+                this.printBusy.set(false);
+                this.printMessage.set({
+                    ok: jobs.length > 0,
+                    message: this.translate.instant(jobs.length > 0 ? 'CONNECTIONS.PRINT_QUEUED' : 'CONNECTIONS.PRINT_NO_FLIGHTS_RANGE',
+                        { count: jobs.length }),
+                });
+                this.loadPrint();
+            },
+            error: () => this.printFail('CONNECTIONS.PRINT_FAILED')
+        });
+    }
+
+    public rangeValid(): boolean {
+        return !!this.rangeFrom && !!this.rangeTo && this.rangeFrom <= this.rangeTo;
     }
 
     // ---- FTP ----

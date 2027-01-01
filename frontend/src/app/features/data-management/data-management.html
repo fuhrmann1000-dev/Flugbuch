@@ -23,6 +23,11 @@
                 <div class="dm-tabs">
                     <button class="dm-tab" [class.active]="importMode === 'csv'"
                         (click)="importMode = 'csv'">{{ 'DATA_MANAGEMENT.IMPORT_CSV_TAB' | translate }}</button>
+                    @if (isAdmin) {
+                    <button class="dm-tab" [class.active]="importMode === 'schleppkladde'"
+                        (click)="importMode = 'schleppkladde'; importFile = null; importPreview.set([])">
+                        {{ 'DATA_MANAGEMENT.IMPORT_SCHLEPPKLADDE_TAB' | translate }}</button>
+                    }
                     <button class="dm-tab" [class.active]="importMode === 'backup'"
                         (click)="importMode = 'backup'">{{ 'DATA_MANAGEMENT.IMPORT_BACKUP_TAB' | translate }}</button>
                 </div>
@@ -35,11 +40,12 @@
                         {{ 'DATA_MANAGEMENT.DROP_TEXT' | translate }}
                         <label class="dm-drop-link">
                             {{ 'DATA_MANAGEMENT.DROP_LINK' | translate }}
-                            <input type="file" [accept]="importMode === 'csv' ? '.csv' : '.json'"
+                            <input type="file" [accept]="importMode === 'backup' ? '.json' : '.csv'"
                                 (change)="onFileSelect($event)" style="display:none" />
                         </label>
                     </p>
                     <p class="dm-drop-sub">{{ (importMode === 'csv' ? 'DATA_MANAGEMENT.DROP_SUB_CSV' :
+                        importMode === 'schleppkladde' ? 'DATA_MANAGEMENT.DROP_SUB_SCHLEPPKLADDE' :
                         'DATA_MANAGEMENT.DROP_SUB_BACKUP') | translate }}
                     </p>
                     @if (importFile) {
