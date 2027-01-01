@@ -78,6 +78,21 @@ public class SchleppkladdeImportService {
 
     private final MainFlightLogStagingRepository repository;
 
+    /**
+     * Whether a file is a Schleppkladde export: its header has the columns
+     * "ID" and "Startzeitpunkt". Used by the FTP import to pick the importer.
+     */
+    public static boolean isSchleppkladdeExport(java.nio.file.Path file) throws IOException {
+        try (BufferedReader reader = java.nio.file.Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            String header = reader.readLine();
+            if (header == null) {
+                return false;
+            }
+            List<String> names = splitLine(header.replace("\uFEFF", ""), SEPARATOR).stream().map(String::trim).toList();
+            return names.contains(COL_ID) && names.contains(COL_START);
+        }
+    }
+
     /** Reads the file and stores the new launches. */
     @Transactional
     public ImportResultDto importFile(InputStream csv) {

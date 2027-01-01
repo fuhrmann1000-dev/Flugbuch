@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import de.windenshelter.flugbuch.dto.ImportResultDto;
 import de.windenshelter.flugbuch.configuration.ftp.FetchedFile;
 import de.windenshelter.flugbuch.configuration.ftp.FtpFileFetcher;
 import de.windenshelter.flugbuch.configuration.ftp.FtpProperties;
@@ -42,6 +43,7 @@ public class FlightLogFtpImportScheduler {
 
     private final FtpFileFetcher ftpFileFetcher;
     private final MainFlightLogImportService mainFlightLogImportService;
+    private final SchleppkladdeImportService schleppkladdeImportService;
     private final FtpImportFailureMailService failureMailService;
     private final FtpSettingsProvider settingsProvider;
     private final Clock clock;
@@ -53,18 +55,22 @@ public class FlightLogFtpImportScheduler {
     @Autowired
     public FlightLogFtpImportScheduler(FtpFileFetcher ftpFileFetcher,
                                        MainFlightLogImportService mainFlightLogImportService,
+                                       SchleppkladdeImportService schleppkladdeImportService,
                                        FtpImportFailureMailService failureMailService,
                                        FtpSettingsProvider settingsProvider) {
-        this(ftpFileFetcher, mainFlightLogImportService, failureMailService, settingsProvider, Clock.systemDefaultZone());
+        this(ftpFileFetcher, mainFlightLogImportService, schleppkladdeImportService, failureMailService, settingsProvider,
+                Clock.systemDefaultZone());
     }
 
     FlightLogFtpImportScheduler(FtpFileFetcher ftpFileFetcher,
                                 MainFlightLogImportService mainFlightLogImportService,
+                                SchleppkladdeImportService schleppkladdeImportService,
                                 FtpImportFailureMailService failureMailService,
                                 FtpSettingsProvider settingsProvider,
                                 Clock clock) {
         this.ftpFileFetcher = ftpFileFetcher;
         this.mainFlightLogImportService = mainFlightLogImportService;
+        this.schleppkladdeImportService = schleppkladdeImportService;
         this.failureMailService = failureMailService;
         this.settingsProvider = settingsProvider;
         this.clock = clock;
@@ -144,13 +150,23 @@ public class FlightLogFtpImportScheduler {
         List<String> failures = new ArrayList<>();
         for (FetchedFile file : files) {
             try (InputStream csvContent = Files.newInputStream(file.localPath())) {
-                List<StagingMainFlightLog> entries = mainFlightLogImportService.importFromStream(csvContent);
-                ChunkedDeduplicatingSaver.Result result = mainFlightLogImportService.importIdempotent(entries);
-                stored += result.stored();
-                skipped += result.skipped();
+                int fileStored;
+                int fileSkipped;
+                if (SchleppkladdeImportService.isSchleppkladdeExport(file.localPath())) {
+                    // Club winch launches from Cottbus in the Schleppkladde format (ticket #88).
+                    ImportResultDto result = schleppkladdeImportService.importFile(csvContent);
+                    fileStored = result.getImported();
+                    fileSkipped = result.getSkipped();
+                } else {
+                    List<StagingMainFlightLog> entries = mainFlightLogImportService.importFromStream(csvContent);
+                    ChunkedDeduplicatingSaver.Result result = mainFlightLogImportService.importIdempotent(entries);
+                    fileStored = result.stored();
+                    fileSkipped = result.skipped();
+                }
+                stored += fileStored;
+                skipped += fileSkipped;
                 ftpFileFetcher.markProcessed(file);
-                log.info("FTP import of {}: {} stored, {} already known", file.remoteName(),
-                        result.stored(), result.skipped());
+                log.info("FTP import of {}: {} stored, {} already known", file.remoteName(), fileStored, fileSkipped);
             } catch (IOException | RuntimeException e) {
                 log.error("FTP import of {} failed: {}", file.remoteName(), e.getMessage(), e);
                 failures.add(file.remoteName() + ": " + e.getMessage());
