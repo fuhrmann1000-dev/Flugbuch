@@ -139,12 +139,16 @@
                         </td>
 
                         <td>
-                            <span class="fl-times">{{ flight.startTime }} – {{ flight.landingTime }}</span>
+                            <span class="fl-times">{{ flight.startTime }}@if (flight.landingTime) { – {{ flight.landingTime }} }</span>
+                            @if (flight.landingTime) {
                             <span class="fl-dur">⏱ {{ getDuration(flight.startTime, flight.landingTime) }}</span>
+                            }
                         </td>
 
                         <td class="fl-route">
+                            @if (flight.departureAirfield || flight.destinationAirfield) {
                             {{ flight.departureAirfield }} → {{ flight.destinationAirfield }}
+                            }
                         </td>
 
                         <td class="fl-pilot">{{ flight.pilot }}</td>
