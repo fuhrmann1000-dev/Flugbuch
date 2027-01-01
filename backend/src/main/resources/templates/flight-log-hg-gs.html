@@ -129,7 +129,8 @@
             <span class="subtitle" th:text="${day.subtitle}">01.01.2026 - Altes Lager (EDPU)</span>
         </div>
 
-        <table>
+        <th:block th:if="${day.winchOnly}"><table th:replace="~{winch-table :: table(${day})}"></table></th:block>
+        <table th:unless="${day.winchOnly}">
             <colgroup>
                 <col style="width: 9mm"/>
                 <col th:style="${day.showLanding} ? 'width: 46mm' : 'width: 24mm'"/>
@@ -166,7 +167,14 @@
                     <td th:text="${row.flightType}">Winde</td>
                     <td th:if="${day.showHeight}" th:text="${row.towHeight != '-'} ? ${row.towHeight} + ' m' : '-'">300 m</td>
                     <td th:if="${day.showDirector}" th:text="${row.flightDirector}">Hans Beispiel</td>
-                    <td>
+                    <td th:if="${row.winch != null}">
+                        <span th:text="'Winde ' + ${row.winch.winch}">Winde GSW 1</span>
+                        <span class="small" th:text="'Windenfahrer: ' + ${row.winch.winchDriver}">Windenfahrer</span>
+                        <span class="small" th:if="${row.winch.launchDirector != '-'}" th:text="'Startleiter: ' + ${row.winch.launchDirector}">Startleiter</span>
+                        <span class="small" th:if="${row.winch.extra != '-'}" th:text="'Zusatz: ' + ${row.winch.extra}">Zusatz</span>
+                        <span class="small" th:text="'ID ' + ${row.winch.id}">ID 26800</span>
+                    </td>
+                    <td th:unless="${row.winch != null}">
                         <span th:if="${row.towedAircraft != '-'}" th:text="${row.towedAircraft}">D-MXYZ</span>
                         <span class="small" th:if="${row.remarks != '-'}" th:text="${row.remarks}">Bemerkung</span>
                         <span class="small" th:if="${row.amount != '-'}" th:text="${row.amount} + ' EUR'">10.00 EUR</span>

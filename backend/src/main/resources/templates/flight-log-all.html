@@ -129,7 +129,8 @@
             <span class="subtitle" th:text="${day.subtitle}">01.01.2026 - Altes Lager (EDPU)</span>
         </div>
 
-        <table>
+        <th:block th:if="${day.winchOnly}"><table th:replace="~{winch-table :: table(${day})}"></table></th:block>
+        <table th:unless="${day.winchOnly}">
             <colgroup>
                 <col style="width: 9mm"/>
                 <col th:style="${day.showLanding} ? 'width: 40mm' : 'width: 22mm'"/>
@@ -156,20 +157,33 @@
                 <tr th:each="row, it : ${day.rows}">
                     <td class="no" th:text="${it.count}">1</td>
                     <td class="time" th:text="${row.timeRange}">09:30 - 09:58</td>
-                    <td>
+                    <td th:if="${row.winch != null}">
+                        <span class="strong" th:text="${row.winch.profile}">GS Solo</span>
+                        <span class="small" th:if="${row.winch.profileId != ''}" th:text="'Profil ' + ${row.winch.profileId}">Profil Nr. 3</span>
+                    </td>
+                    <td th:unless="${row.winch != null}">
                         <span class="strong" th:if="${row.registration != '-'}" th:text="${row.registration}">D-MABC</span>
                         <span th:class="${row.registration != '-'} ? 'small' : 'strong'"
                               th:if="${row.aircraftType != '-'}" th:text="${row.aircraftType}">C42</span>
                     </td>
                     <td>
                         <span class="strong" th:text="${row.pilot}">Erika Musterfrau</span>
+                        <span class="small" th:if="${row.winch != null and row.winch.pilotNumber != ''}"
+                              th:text="${row.winch.pilotNumber}">Nr. 433</span>
                         <span class="small" th:if="${row.guests != '-' and row.guests != '0'}"
                               th:text="'Gäste/Passagier: ' + ${row.guests}">Gäste: 1</span>
                     </td>
                     <td th:text="${row.flightType}">Windenschlepp</td>
                     <td th:if="${day.showRoute}" th:text="${row.route}">EDPU -> EDPU</td>
                     <td th:if="${day.showDirector}" th:text="${row.flightDirector}">Hans Beispiel</td>
-                    <td>
+                    <td th:if="${row.winch != null}">
+                        <span th:text="'Winde ' + ${row.winch.winch}">Winde GSW 1</span>
+                        <span class="small" th:text="'Windenfahrer: ' + ${row.winch.winchDriver} + (${row.winch.winchDriverNumber != ''} ? ' (' + ${row.winch.winchDriverNumber} + ')' : '')">Windenfahrer</span>
+                        <span class="small" th:if="${row.winch.launchDirector != '-'}" th:text="'Startleiter: ' + ${row.winch.launchDirector} + (${row.winch.launchDirectorNumber != ''} ? ' (' + ${row.winch.launchDirectorNumber} + ')' : '')">Startleiter</span>
+                        <span class="small" th:if="${row.winch.extra != '-'}" th:text="'Zusatz: ' + ${row.winch.extra}">Zusatz</span>
+                        <span class="small" th:text="'ID ' + ${row.winch.id}">ID 26800</span>
+                    </td>
+                    <td th:unless="${row.winch != null}">
                         <span th:if="${row.towedAircraft != '-'}"
                               th:text="${row.towedAircraft} + (${row.towHeight != '-'} ? ', ' + ${row.towHeight} + ' m' : '')">
                             GSW 1, 300 m</span>

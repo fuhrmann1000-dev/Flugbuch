@@ -30,7 +30,7 @@ class SchleppkladdeImportServiceTest {
     // Shortened copy of the real export header (the real one has 50 columns), with its byte order mark.
     private static final String HEADER = "\uFEFFID;Vereins-ID;Verein;Startzeitpunkt;Landezeit;Piloten-Nr;Pilot;"
             + "Windenfahrer-Nr;Windenfahrer;Startleiter-Nr;Startleiter;Winde;Zusatz;\"Klinkhöhe (m)\";"
-            + "Schleppart;Flugprofil;Fluggerät;\"Preis bei Start (EUR)\"";
+            + "Schleppart;Flugprofil;Fluggerät;\"Preis bei Start (EUR)\";Flugprofil-ID";
 
     private static InputStream csv(String... lines) {
         return new ByteArrayInputStream((HEADER + "\n" + String.join("\n", lines) + "\n").getBytes(StandardCharsets.UTF_8));
@@ -40,7 +40,7 @@ class SchleppkladdeImportServiceTest {
     void parse_mapsOneLaunch() {
         List<StagingMainFlightLog> result = service.parse(csv(
                 "26800;12;DCB;\"14.11.2026 15:22\";;433;\"Erika Musterfrau\";111;\"Hans Beispiel\";433;"
-                        + "\"Jonas Probe\";\"GSW 2\";Gast;;Windenschlepp;\"Altbestand: GS Tandem\";;"));
+                        + "\"Jonas Probe\";\"GSW 2\";Gast;;Windenschlepp;\"Altbestand: GS Tandem\";;;7"));
 
         assertThat(result).hasSize(1);
         StagingMainFlightLog f = result.get(0);
@@ -55,7 +55,15 @@ class SchleppkladdeImportServiceTest {
         assertThat(f.getFlugart()).isEqualTo("Windenschlepp");
         assertThat(f.getFlugLeiter()).isNull();
         assertThat(f.getGeschleppter()).isEqualTo("GSW 2");
-        assertThat(f.getBemerkung()).isEqualTo("Windenfahrer: Hans Beispiel; Startleiter: Jonas Probe; Gast");
+        assertThat(f.getBemerkung()).isNull();
+        assertThat(f.getPilotNr()).isEqualTo(433);
+        assertThat(f.getWindenfahrer()).isEqualTo("Hans Beispiel");
+        assertThat(f.getWindenfahrerNr()).isEqualTo(111);
+        assertThat(f.getStartleiter()).isEqualTo("Jonas Probe");
+        assertThat(f.getStartleiterNr()).isEqualTo(433);
+        assertThat(f.getZusatz()).isEqualTo("Gast");
+        assertThat(f.getFlugprofil()).isEqualTo("GS Tandem");
+        assertThat(f.getFlugprofilId()).isEqualTo(7);
         assertThat(f.getFlugAnzahl()).isEqualTo(1);
     }
 
@@ -63,7 +71,7 @@ class SchleppkladdeImportServiceTest {
     void parse_deviceAndHeightAndPriceWhenGiven() {
         List<StagingMainFlightLog> result = service.parse(csv(
                 "1;12;DCB;\"01.05.2026 11:30\";\"01.05.2026 11:41\";5;\"Erika Musterfrau\";0;;0;;Felix 1;;350;"
-                        + "Windenschlepp;\"Altbestand: Drachen\";\"Moyes Litespeed\";\"8,50\""));
+                        + "Windenschlepp;\"Altbestand: Drachen\";\"Moyes Litespeed\";\"8,50\";"));
 
         StagingMainFlightLog f = result.get(0);
         assertThat(f.getMuster()).isEqualTo("Moyes Litespeed");
@@ -72,7 +80,9 @@ class SchleppkladdeImportServiceTest {
         assertThat(f.getSchleppHoehe()).isEqualTo(350);
         assertThat(f.getBetrag()).isEqualTo(8.5);
         assertThat(f.getFlugLeiter()).isNull();
-        assertThat(f.getBemerkung()).isNull();
+        assertThat(f.getWindenfahrerNr()).as("0 means nobody").isNull();
+        assertThat(f.getStartleiter()).isNull();
+        assertThat(f.getFlugprofilId()).isNull();
     }
 
     @Test

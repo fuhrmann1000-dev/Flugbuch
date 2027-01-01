@@ -30,6 +30,7 @@ import de.windenshelter.flugbuch.model.PrintCategory;
 import de.windenshelter.flugbuch.dto.FlightSearchCriteria;
 import de.windenshelter.flugbuch.dto.PrintDay;
 import de.windenshelter.flugbuch.dto.PrintableFlightRow;
+import de.windenshelter.flugbuch.dto.PrintableWinchLaunch;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -210,8 +211,33 @@ public class DailyFlightLogPrintService {
                 dto.getTowHeight() == null ? "-" : String.valueOf(dto.getTowHeight()),
                 dto.getAmount() == null ? "-" : String.format("%.2f", dto.getAmount()),
                 nullSafe(dto.getRemarks()),
-                dto.getFlightCount() == null ? "-" : String.valueOf(dto.getFlightCount())
+                dto.getFlightCount() == null ? "-" : String.valueOf(dto.getFlightCount()),
+                toWinchLaunch(dto)
         );
+    }
+
+    /** Club winch launch from the Schleppkladde (ticket #88): it has a Schleppkladde ID. */
+    private PrintableWinchLaunch toWinchLaunch(FlightLogEntryDto dto) {
+        if (dto.getSchleppkladdeId() == null) {
+            return null;
+        }
+        return new PrintableWinchLaunch(
+                String.valueOf(dto.getSchleppkladdeId()),
+                dto.getStartTime() == null ? "-" : dto.getStartTime().format(DISPLAY_TIME),
+                numberLabel(dto.getPilotNumber()),
+                nullSafe(dto.getFlightProfile()),
+                numberLabel(dto.getFlightProfileId()),
+                nullSafe(dto.getFlightType()),
+                nullSafe(dto.getTowedAircraft()),
+                nullSafe(dto.getWinchDriver()),
+                numberLabel(dto.getWinchDriverNumber()),
+                nullSafe(dto.getLaunchDirector()),
+                numberLabel(dto.getLaunchDirectorNumber()),
+                nullSafe(dto.getLaunchExtra()));
+    }
+
+    private static String numberLabel(Integer number) {
+        return number == null ? "" : "Nr. " + number;
     }
 
     private String formatTimeRange(LocalTime startTime, LocalTime landingTime) {

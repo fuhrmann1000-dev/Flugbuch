@@ -39,4 +39,16 @@ public class FlightLogEntryDto {
     private Double amount;
     private String remarks;
     private Integer flightCount;
+
+    // Club winch launches from the Schleppkladde (ticket #88); null for every other flight.
+    @Schema(description = "ID of the launch in the Schleppkladde", accessMode = Schema.AccessMode.READ_ONLY)
+    private Integer schleppkladdeId;
+    private Integer pilotNumber;
+    private String winchDriver;
+    private Integer winchDriverNumber;
+    private String launchDirector;
+    private Integer launchDirectorNumber;
+    private String launchExtra;
+    private String flightProfile;
+    private Integer flightProfileId;
 }

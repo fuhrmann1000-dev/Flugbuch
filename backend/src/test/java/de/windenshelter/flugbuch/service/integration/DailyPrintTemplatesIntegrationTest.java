@@ -118,4 +118,52 @@ class DailyPrintTemplatesIntegrationTest {
         byte[] bytes = Files.readAllBytes(prints.get(0).file());
         assertThat(new String(bytes, 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
     }
+
+    private static FlightLogEntryDto winchLaunch(LocalDate date, int id) {
+        FlightLogEntryDto dto = flight(null, "GSW 2", null, null);
+        dto.setDate(date);
+        dto.setLandingTime(null);
+        dto.setFlightDirector(null);
+        dto.setDepartureAirfield(null);
+        dto.setDestinationAirfield(null);
+        dto.setFlightType("Windenschlepp");
+        dto.setSchleppkladdeId(id);
+        dto.setPilotNumber(433);
+        dto.setWinchDriver("Hans Beispiel");
+        dto.setWinchDriverNumber(111);
+        dto.setLaunchDirector("Jonas Probe");
+        dto.setLaunchDirectorNumber(207);
+        dto.setLaunchExtra("Gast");
+        dto.setFlightProfile("GS Tandem");
+        dto.setFlightProfileId(7);
+        return dto;
+    }
+
+    @Test
+    void winchOnlyDayUsesTheSchleppkladdeTable() throws Exception {
+        LocalDate day = LocalDate.of(2026, 11, 14);
+        given(flightService.findAll(any(FlightSearchCriteria.class), any(Pageable.class)))
+                .willReturn(new PageImpl<>(List.of(winchLaunch(day, 26800), winchLaunch(day, 26801))));
+
+        List<DailyFlightLogPrintService.GeneratedPrint> prints = service.generateDailyPrints(day);
+
+        assertThat(prints).singleElement().satisfies(p -> {
+            assertThat(p.category()).isEqualTo(PrintCategory.HG_GS);
+            assertThat(new String(Files.readAllBytes(p.file()), 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+        });
+    }
+
+    @Test
+    void combinedDayMixesWinchLaunchesAndUlFlights() throws Exception {
+        LocalDate day = LocalDate.of(2027, 6, 5);
+        FlightLogEntryDto ul = flight("D-MXYZ", "Jonas Probe", 600, null);
+        ul.setDate(day);
+        given(flightService.findAll(any(FlightSearchCriteria.class), any(Pageable.class)))
+                .willReturn(new PageImpl<>(List.of(ul, winchLaunch(day, 30001))));
+
+        DailyFlightLogPrintService.RangePrint print = service.generateRangePdf(day, day, PrintCategory.ALL);
+
+        assertThat(print.flightCount()).isEqualTo(2);
+        assertThat(new String(print.pdf(), 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+    }
 }

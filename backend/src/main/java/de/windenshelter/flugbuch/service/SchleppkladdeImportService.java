@@ -40,9 +40,11 @@ import lombok.extern.slf4j.Slf4j;
  *    reorder columns without breaking the import.
  * 2. Each row becomes one flight: time from "Startzeitpunkt", device from
  *    "Fluggerät" or else "Flugprofil" (without "Altbestand: "), winch as
- *    towing device, winch driver, launch director and "Zusatz" as remark.
- *    A tandem profile counts one passenger. Winch launches of hang gliders
- *    and paragliders need no flight director and no landing time.
+ *    towing device. The club launch data (ticket #88) is kept in its own
+ *    fields for the printout: pilot no., winch driver and no., launch
+ *    director and no., "Zusatz", flight profile and its ID. A tandem profile
+ *    counts one passenger. Winch launches of hang gliders and paragliders
+ *    need no flight director and no landing time.
  * 3. A row is skipped when its Schleppkladde ID is already stored, or when a
  *    flight of the same day, start time and pilot came from another source
  *    (e.g. the daily FTP import). Uploading the same file twice changes nothing.
@@ -60,6 +62,10 @@ public class SchleppkladdeImportService {
     static final String COL_START = "Startzeitpunkt";
     static final String COL_LANDING = "Landezeit";
     static final String COL_PILOT = "Pilot";
+    static final String COL_PILOT_NO = "Piloten-Nr";
+    static final String COL_WINCH_DRIVER_NO = "Windenfahrer-Nr";
+    static final String COL_LAUNCH_DIRECTOR_NO = "Startleiter-Nr";
+    static final String COL_PROFILE_ID = "Flugprofil-ID";
     static final String COL_WINCH_DRIVER = "Windenfahrer";
     static final String COL_LAUNCH_DIRECTOR = "Startleiter";
     static final String COL_WINCH = "Winde";
@@ -147,23 +153,21 @@ public class SchleppkladdeImportService {
                 .geschleppter(row.text(COL_WINCH))
                 .schleppHoehe(row.integer(COL_RELEASE_HEIGHT))
                 .betrag(row.decimal(COL_PRICE))
-                .bemerkung(remark(row.text(COL_WINCH_DRIVER), row.text(COL_LAUNCH_DIRECTOR), row.text(COL_EXTRA)))
                 .flugAnzahl(1)
+                .pilotNr(number(row.integer(COL_PILOT_NO)))
+                .windenfahrer(row.text(COL_WINCH_DRIVER))
+                .windenfahrerNr(number(row.integer(COL_WINCH_DRIVER_NO)))
+                .startleiter(row.text(COL_LAUNCH_DIRECTOR))
+                .startleiterNr(number(row.integer(COL_LAUNCH_DIRECTOR_NO)))
+                .zusatz(row.text(COL_EXTRA))
+                .flugprofil(profile)
+                .flugprofilId(number(row.integer(COL_PROFILE_ID)))
                 .build();
     }
 
-    private static String remark(String winchDriver, String launchDirector, String extra) {
-        List<String> parts = new ArrayList<>();
-        if (winchDriver != null) {
-            parts.add("Windenfahrer: " + winchDriver);
-        }
-        if (launchDirector != null) {
-            parts.add("Startleiter: " + launchDirector);
-        }
-        if (extra != null) {
-            parts.add(extra);
-        }
-        return parts.isEmpty() ? null : String.join("; ", parts);
+    /** The export writes 0 where nobody is entered (e.g. no launch director). */
+    private static Integer number(Integer value) {
+        return value == null || value == 0 ? null : value;
     }
 
     ImportResultDto store(List<StagingMainFlightLog> flights) {

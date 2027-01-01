@@ -38,5 +38,16 @@ public class StagingMainFlightLog {
     private String bemerkung;
     private Integer flugAnzahl;
 
+    // Club winch launches from the Schleppkladde (ticket #88); empty for every other flight.
+    // The Schleppkladde ID is externalId, the winch is geschleppter, the launch type is flugart.
+    private Integer pilotNr;
+    private String windenfahrer;
+    private Integer windenfahrerNr;
+    private String startleiter;
+    private Integer startleiterNr;
+    private String zusatz;
+    private String flugprofil;
+    private Integer flugprofilId;
+
 
 }
