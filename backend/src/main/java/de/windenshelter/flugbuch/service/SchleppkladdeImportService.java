@@ -39,9 +39,10 @@ import lombok.extern.slf4j.Slf4j;
  * 1. Columns are found by their header name, so the export may gain or
  *    reorder columns without breaking the import.
  * 2. Each row becomes one flight: time from "Startzeitpunkt", device from
- *    "Fluggerät" or else "Flugprofil" (without "Altbestand: "), launch
- *    director as flight director, winch as towing device, winch driver and
- *    "Zusatz" as remark. A tandem profile counts one passenger.
+ *    "Fluggerät" or else "Flugprofil" (without "Altbestand: "), winch as
+ *    towing device, winch driver, launch director and "Zusatz" as remark.
+ *    A tandem profile counts one passenger. Winch launches of hang gliders
+ *    and paragliders need no flight director and no landing time.
  * 3. A row is skipped when its Schleppkladde ID is already stored, or when a
  *    flight of the same day, start time and pilot came from another source
  *    (e.g. the daily FTP import). Uploading the same file twice changes nothing.
@@ -143,19 +144,21 @@ public class SchleppkladdeImportService {
                 .pilot(row.text(COL_PILOT))
                 .gaeste(tandem ? 1 : 0)
                 .flugart(row.text(COL_LAUNCH_TYPE))
-                .flugLeiter(row.text(COL_LAUNCH_DIRECTOR))
                 .geschleppter(row.text(COL_WINCH))
                 .schleppHoehe(row.integer(COL_RELEASE_HEIGHT))
                 .betrag(row.decimal(COL_PRICE))
-                .bemerkung(remark(row.text(COL_WINCH_DRIVER), row.text(COL_EXTRA)))
+                .bemerkung(remark(row.text(COL_WINCH_DRIVER), row.text(COL_LAUNCH_DIRECTOR), row.text(COL_EXTRA)))
                 .flugAnzahl(1)
                 .build();
     }
 
-    private static String remark(String winchDriver, String extra) {
+    private static String remark(String winchDriver, String launchDirector, String extra) {
         List<String> parts = new ArrayList<>();
         if (winchDriver != null) {
             parts.add("Windenfahrer: " + winchDriver);
+        }
+        if (launchDirector != null) {
+            parts.add("Startleiter: " + launchDirector);
         }
         if (extra != null) {
             parts.add(extra);

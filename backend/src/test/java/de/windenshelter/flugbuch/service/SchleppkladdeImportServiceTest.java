@@ -53,9 +53,9 @@ class SchleppkladdeImportServiceTest {
         assertThat(f.getPilot()).isEqualTo("Erika Musterfrau");
         assertThat(f.getGaeste()).isEqualTo(1);
         assertThat(f.getFlugart()).isEqualTo("Windenschlepp");
-        assertThat(f.getFlugLeiter()).isEqualTo("Jonas Probe");
+        assertThat(f.getFlugLeiter()).isNull();
         assertThat(f.getGeschleppter()).isEqualTo("GSW 2");
-        assertThat(f.getBemerkung()).isEqualTo("Windenfahrer: Hans Beispiel; Gast");
+        assertThat(f.getBemerkung()).isEqualTo("Windenfahrer: Hans Beispiel; Startleiter: Jonas Probe; Gast");
         assertThat(f.getFlugAnzahl()).isEqualTo(1);
     }
 

@@ -132,23 +132,24 @@
         <table>
             <colgroup>
                 <col style="width: 9mm"/>
-                <col style="width: 46mm"/>
+                <col th:style="${day.showLanding} ? 'width: 46mm' : 'width: 24mm'"/>
                 <col style="width: 62mm"/>
                 <col style="width: 38mm"/>
                 <col style="width: 32mm"/>
-                <col style="width: 22mm"/>
-                <col style="width: 32mm"/>
+                <col th:if="${day.showHeight}" style="width: 22mm"/>
+                <col th:if="${day.showDirector}" style="width: 32mm"/>
                 <col/>
             </colgroup>
             <thead>
                 <tr>
                     <th style="width: 9mm">Nr.</th>
-                    <th style="width: 46mm">Start - Landung</th>
+                    <th th:style="${day.showLanding} ? 'width: 46mm' : 'width: 24mm'"
+                        th:text="${day.showLanding} ? 'Start - Landung' : 'Start'">Start - Landung</th>
                     <th style="width: 62mm">Pilot</th>
                     <th style="width: 38mm">Gerät</th>
                     <th style="width: 32mm">Startart</th>
-                    <th style="width: 22mm">Höhe</th>
-                    <th style="width: 32mm">Flugleiter</th>
+                    <th th:if="${day.showHeight}" style="width: 22mm">Höhe</th>
+                    <th th:if="${day.showDirector}" style="width: 32mm">Flugleiter</th>
                     <th>Schlepp-UL / Winde / Bemerkung</th>
                 </tr>
             </thead>
@@ -163,8 +164,8 @@
                     </td>
                     <td th:text="${row.aircraftType}">Drachen</td>
                     <td th:text="${row.flightType}">Winde</td>
-                    <td th:text="${row.towHeight != '-'} ? ${row.towHeight} + ' m' : '-'">300 m</td>
-                    <td th:text="${row.flightDirector}">Hans Beispiel</td>
+                    <td th:if="${day.showHeight}" th:text="${row.towHeight != '-'} ? ${row.towHeight} + ' m' : '-'">300 m</td>
+                    <td th:if="${day.showDirector}" th:text="${row.flightDirector}">Hans Beispiel</td>
                     <td>
                         <span th:if="${row.towedAircraft != '-'}" th:text="${row.towedAircraft}">D-MXYZ</span>
                         <span class="small" th:if="${row.remarks != '-'}" th:text="${row.remarks}">Bemerkung</span>
