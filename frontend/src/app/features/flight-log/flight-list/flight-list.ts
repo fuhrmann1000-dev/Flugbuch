@@ -223,7 +223,7 @@ export class FlightListComponent implements OnInit, OnDestroy {
     return Math.min(this.currentPage() * this.pageSize(), this.totalCount());
   }
 
-  public getDuration(startTime: string, landingTime: string): string {
+  public getDuration(startTime: string | null, landingTime: string | null): string {
     return formatDuration(startTime, landingTime);
   }
 }

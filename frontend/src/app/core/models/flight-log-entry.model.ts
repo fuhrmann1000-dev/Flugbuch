@@ -7,7 +7,7 @@ export interface FlightLogEntry {
     id: number;
     date: string;                     // Format: "DD.MM.YYYY"
     startTime: string;                // Format: "HH:MM"
-    landingTime: string;               // Format: "HH:MM"
+    landingTime: string | null;        // Format: "HH:MM"; null for winch launches (Schleppkladde)
     aircraftType: string;
     registration: string;
     pilot: string;
