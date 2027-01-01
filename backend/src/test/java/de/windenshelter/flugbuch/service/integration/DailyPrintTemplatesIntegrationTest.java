@@ -76,4 +76,22 @@ class DailyPrintTemplatesIntegrationTest {
             assertThat(print.flightCount()).isEqualTo(2);
         }
     }
+
+    @Test
+    void periodPrintoutRendersEveryDayOfTheGroup() throws Exception {
+        FlightLogEntryDto secondDay = flight(null, "GSW 1", null, "Windenfahrer: Hans Beispiel");
+        secondDay.setDate(LocalDate.of(2027, 7, 27));
+        secondDay.setLandingTime(null);
+        given(flightService.findAll(any(FlightSearchCriteria.class), any(Pageable.class))).willReturn(new PageImpl<>(List.of(
+                flight(null, null, null, null),
+                flight("D-MXYZ", null, null, null),
+                secondDay)));
+
+        DailyFlightLogPrintService.RangePrint print = service.generateRangePdf(
+                LocalDate.of(2027, 7, 1), LocalDate.of(2027, 7, 31), PrintCategory.HG_GS);
+
+        assertThat(print.dayCount()).isEqualTo(2);
+        assertThat(print.flightCount()).isEqualTo(2);
+        assertThat(new String(print.pdf(), 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+    }
 }

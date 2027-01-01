@@ -148,7 +148,9 @@
     "BACKUP_TITLE": "Datenbank-Backup",
     "BACKUP_DESC": "Erstelle eine vollständige Sicherung aller Flugbuchdaten als JSON-Datei. Backups enthalten alle Flüge, Piloten und Einstellungen.",
     "LAST_BACKUP": "Letztes Backup",
-    "BACKUP_BUTTON": "Backup jetzt erstellen"
+    "BACKUP_BUTTON": "Backup jetzt erstellen",
+    "IMPORT_SCHLEPPKLADDE_TAB": "Schleppkladde",
+    "DROP_SUB_SCHLEPPKLADDE": "CSV-Export der Schleppkladde mit allen Windenstarts. Schon vorhandene Starts werden übersprungen."
   },
   "FLIGHT_ENTRY": {
     "NEW_TITLE": "Neuer Flugeintrag",
@@ -390,6 +392,16 @@
     "PRINT_STATUS": "Status",
     "PRINT_WAITING": "wartet auf Abholung",
     "PRINT_MAILED": "nicht abgeholt, Mail verschickt",
-    "PRINT_FAILED": "Der Ausdruck konnte nicht erstellt werden. Details stehen im Server-Log."
+    "PRINT_FAILED": "Der Ausdruck konnte nicht erstellt werden. Details stehen im Server-Log.",
+    "PRINT_RANGE_TITLE": "Zeitraum drucken",
+    "PRINT_RANGE_FROM": "Von",
+    "PRINT_RANGE_TO": "Bis",
+    "PRINT_GROUP_HG_GS": "Drachen/Gleitschirm",
+    "PRINT_GROUP_UL": "UL",
+    "PRINT_RANGE_DOWNLOAD": "PDF herunterladen",
+    "PRINT_RANGE_SEND": "An Drucker senden",
+    "PRINT_RANGE_HINT": "Jeder Flugtag beginnt auf einer neuen Seite. „An Drucker senden“ legt für jeden Flugtag und jede Gruppe einen Auftrag für den Rechner im Flugvorbereitungsraum an.",
+    "PRINT_RANGE_CONFIRM": "Alle Flugtage dieses Zeitraums an den Drucker im Flugvorbereitungsraum senden?",
+    "PRINT_NO_FLIGHTS_RANGE": "In diesem Zeitraum gibt es keine Flüge dieser Gruppe."
   }
 }

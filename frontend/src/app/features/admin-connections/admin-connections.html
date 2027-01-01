@@ -185,6 +185,23 @@
         </div>
         <p class="pl-sub">{{ 'CONNECTIONS.PRINT_HINT' | translate }}</p>
 
+        <h3 class="ac-subtitle">{{ 'CONNECTIONS.PRINT_RANGE_TITLE' | translate }}</h3>
+        <div class="ha-actions">
+            <label class="ac-inline">{{ 'CONNECTIONS.PRINT_RANGE_FROM' | translate }}
+                <input class="pl-search ac-recipient" type="date" [(ngModel)]="rangeFrom" name="rangeFrom" /></label>
+            <label class="ac-inline">{{ 'CONNECTIONS.PRINT_RANGE_TO' | translate }}
+                <input class="pl-search ac-recipient" type="date" [(ngModel)]="rangeTo" name="rangeTo" /></label>
+            <select class="pl-search ac-recipient" [(ngModel)]="rangeCategory" name="rangeCategory">
+                <option value="HG_GS">{{ 'CONNECTIONS.PRINT_GROUP_HG_GS' | translate }}</option>
+                <option value="UL">{{ 'CONNECTIONS.PRINT_GROUP_UL' | translate }}</option>
+            </select>
+            <button type="button" class="btn" (click)="downloadRange()" [disabled]="printBusy() || !rangeValid()">
+                {{ 'CONNECTIONS.PRINT_RANGE_DOWNLOAD' | translate }}</button>
+            <button type="button" class="btn" (click)="printRange()" [disabled]="printBusy() || !rangeValid()">
+                {{ 'CONNECTIONS.PRINT_RANGE_SEND' | translate }}</button>
+        </div>
+        <p class="pl-sub">{{ 'CONNECTIONS.PRINT_RANGE_HINT' | translate }}</p>
+
         @if (printJobs().length > 0) {
         <div class="pl-scroll">
             <table class="pl-table">

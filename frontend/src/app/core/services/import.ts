@@ -23,4 +23,11 @@ export class ImportService {
         formData.append('file', file);
         return this.httpClient.post<ImportResultDto>(`${this.apiBaseUrl}/main-flight-log`, formData);
     }
+
+    /** Uploads the Schleppkladde export with all winch launches (ticket #81). ADMIN only. */
+    public importSchleppkladde(file: File): Observable<ImportResultDto> {
+        const formData = new FormData();
+        formData.append('file', file);
+        return this.httpClient.post<ImportResultDto>(`${this.apiBaseUrl}/schleppkladde`, formData);
+    }
 }

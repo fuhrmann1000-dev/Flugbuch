@@ -148,7 +148,9 @@
     "BACKUP_TITLE": "Database Backup",
     "BACKUP_DESC": "Create a full backup of all logbook data as a JSON file. Backups include all flights, pilots and settings.",
     "LAST_BACKUP": "Last Backup",
-    "BACKUP_BUTTON": "Create Backup Now"
+    "BACKUP_BUTTON": "Create Backup Now",
+    "IMPORT_SCHLEPPKLADDE_TAB": "Towing log",
+    "DROP_SUB_SCHLEPPKLADDE": "CSV export of the towing log with all winch launches. Launches already stored are skipped."
   },
   "FLIGHT_ENTRY": {
     "NEW_TITLE": "Add New Flight",
@@ -390,6 +392,16 @@
     "PRINT_STATUS": "Status",
     "PRINT_WAITING": "waiting to be fetched",
     "PRINT_MAILED": "not fetched, mail sent",
-    "PRINT_FAILED": "The printout could not be created. See the server log for details."
+    "PRINT_FAILED": "The printout could not be created. See the server log for details.",
+    "PRINT_RANGE_TITLE": "Print a period",
+    "PRINT_RANGE_FROM": "From",
+    "PRINT_RANGE_TO": "To",
+    "PRINT_GROUP_HG_GS": "Hang glider/paraglider",
+    "PRINT_GROUP_UL": "UL",
+    "PRINT_RANGE_DOWNLOAD": "Download PDF",
+    "PRINT_RANGE_SEND": "Send to printer",
+    "PRINT_RANGE_HINT": "Every flying day starts on a new page. \"Send to printer\" creates one job per flying day and group for the computer in the briefing room.",
+    "PRINT_RANGE_CONFIRM": "Send every flying day of this period to the printer in the briefing room?",
+    "PRINT_NO_FLIGHTS_RANGE": "There are no flights of this group in this period."
   }
 }

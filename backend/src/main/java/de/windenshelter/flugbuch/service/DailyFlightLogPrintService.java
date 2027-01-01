@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +27,7 @@ import de.windenshelter.flugbuch.configuration.print.PrintProperties;
 import de.windenshelter.flugbuch.dto.FlightLogEntryDto;
 import de.windenshelter.flugbuch.model.PrintCategory;
 import de.windenshelter.flugbuch.dto.FlightSearchCriteria;
+import de.windenshelter.flugbuch.dto.PrintDay;
 import de.windenshelter.flugbuch.dto.PrintableFlightRow;
 import lombok.RequiredArgsConstructor;
 
@@ -59,7 +61,6 @@ public class DailyFlightLogPrintService {
     private final TemplateEngine templateEngine;
     private final PrintProperties printProperties;
 
-    /** Generates the PDF for {@code date} and returns the path it was written to. */
     /** One generated printout: which group, where the file is, how many flight rows it has. */
     public record GeneratedPrint(PrintCategory category, Path file, int flightCount) {
     }
@@ -83,8 +84,10 @@ public class DailyFlightLogPrintService {
         List<GeneratedPrint> prints = new ArrayList<>();
         for (Map.Entry<PrintCategory, List<FlightLogEntryDto>> entry : byCategory.entrySet()) {
             PrintCategory category = entry.getKey();
-            String subtitle = date.format(DISPLAY_DATE) + " - Altes Lager (EDPU)";
-            String html = renderHtml(category.template(), category.title(), subtitle, entry.getValue());
+            String subtitle = daySubtitle(date);
+            List<PrintableFlightRow> rows = entry.getValue().stream().map(this::toRow).toList();
+            String html = renderHtml(category.template(), category.title(), subtitle,
+                    List.of(new PrintDay(subtitle, rows)));
             Path outputFile = outputDirectory.resolve(
                     "flugbuch-" + date.format(FILE_DATE) + "-" + category.fileSuffix() + ".pdf");
             try (OutputStream out = Files.newOutputStream(outputFile)) {
@@ -95,9 +98,49 @@ public class DailyFlightLogPrintService {
         return prints;
     }
 
+    /** A printout over a period: the PDF plus how many flying days and flights it holds. */
+    public record RangePrint(byte[] pdf, int dayCount, int flightCount) {
+    }
+
+    /**
+     * One PDF of a group's flights between {@code from} and {@code to}, day by
+     * day: every flying day starts on a new page with its own heading, days
+     * without flights of this group are left out. Used to print a whole
+     * season at once, e.g. after importing the Schleppkladde export.
+     */
+    public RangePrint generateRangePdf(LocalDate from, LocalDate to, PrintCategory category) throws IOException {
+        FlightSearchCriteria criteria = new FlightSearchCriteria();
+        criteria.setDateFrom(from);
+        criteria.setDateTo(to);
+        List<FlightLogEntryDto> flights = flightService.findAll(criteria, FlightExportService.EXPORT_SORT).getContent();
+
+        Map<LocalDate, List<PrintableFlightRow>> byDay = new TreeMap<>();
+        int flightCount = 0;
+        for (FlightLogEntryDto flight : flights) {
+            if (PrintCategory.of(flight) == category && flight.getDate() != null) {
+                byDay.computeIfAbsent(flight.getDate(), d -> new ArrayList<>()).add(toRow(flight));
+                flightCount++;
+            }
+        }
+        if (byDay.isEmpty()) {
+            return new RangePrint(null, 0, 0);
+        }
+
+        List<PrintDay> days = byDay.entrySet().stream()
+                .map(e -> new PrintDay(daySubtitle(e.getKey()), e.getValue()))
+                .toList();
+        String subtitle = from.format(DISPLAY_DATE) + " bis " + to.format(DISPLAY_DATE);
+        String html = renderHtml(category.template(), category.title(), subtitle, days);
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            renderPdf(html, out);
+            return new RangePrint(out.toByteArray(), days.size(), flightCount);
+        }
+    }
+
     public byte[] generateExportPdf(FlightSearchCriteria criteria, String title, String subtitle) throws IOException {
         Page<FlightLogEntryDto> flights = flightService.findAll(criteria, FlightExportService.EXPORT_SORT);
-        String html = renderHtml(TABLE_TEMPLATE, title, subtitle, flights.getContent());
+        List<PrintableFlightRow> rows = flights.getContent().stream().map(this::toRow).toList();
+        String html = renderHtml(TABLE_TEMPLATE, title, subtitle, List.of(new PrintDay(subtitle, rows)));
 
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             renderPdf(html, out);
@@ -116,11 +159,20 @@ public class DailyFlightLogPrintService {
         builder.run();
     }
 
-    private String renderHtml(String template, String title, String subtitle, List<FlightLogEntryDto> flights) {
+    private static String daySubtitle(LocalDate date) {
+        return date.format(DISPLAY_DATE) + " - Altes Lager (EDPU)";
+    }
+
+    /**
+     * "days" drives the daily layouts (one block per day); "rows" is every row
+     * of all days together, for the export table and the footer count.
+     */
+    private String renderHtml(String template, String title, String subtitle, List<PrintDay> days) {
         Context context = new Context();
         context.setVariable("title", title);
         context.setVariable("subtitle", subtitle);
-        context.setVariable("rows", flights.stream().map(this::toRow).toList());
+        context.setVariable("days", days);
+        context.setVariable("rows", days.stream().flatMap(d -> d.getRows().stream()).toList());
         context.setVariable("generatedAt", "Erstellt am " + LocalDateTime.now().format(DISPLAY_TIMESTAMP));
         return templateEngine.process(template, context);
     }
@@ -148,8 +200,11 @@ public class DailyFlightLogPrintService {
         // default (non-embedded) base fonts don't have glyphs for those, so
         // using them here risks missing/garbled characters in the PDF.
         String start = startTime == null ? "-" : startTime.format(DISPLAY_TIME);
-        String landing = landingTime == null ? "-" : landingTime.format(DISPLAY_TIME);
-        return start + " - " + landing;
+        if (landingTime == null) {
+            // The Schleppkladde records launches only: show the start time alone.
+            return start;
+        }
+        return start + " - " + landingTime.format(DISPLAY_TIME);
     }
 
     private String formatRoute(String departureAirfield, String destinationAirfield) {

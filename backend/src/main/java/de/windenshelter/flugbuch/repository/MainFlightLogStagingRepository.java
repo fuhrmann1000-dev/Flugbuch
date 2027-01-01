@@ -32,4 +32,11 @@ public interface MainFlightLogStagingRepository extends JpaRepository<StagingMai
     List<StagingMainFlightLog> findByLicensePlateInAndDateIn(
             @Param("kennzeichen") Collection<String> kennzeichen,
             @Param("daten") Collection<LocalDate> daten);
+
+    /** Schleppkladde import (ticket #81): which launch IDs are already stored. */
+    @Query("select f.externalId from StagingMainFlightLog f where f.externalId in :ids")
+    List<Integer> findExistingExternalIds(@Param("ids") Collection<Integer> ids);
+
+    /** Schleppkladde import: every flight on these days, to find the same launch from another source. */
+    List<StagingMainFlightLog> findByDatumIn(Collection<LocalDate> daten);
 }

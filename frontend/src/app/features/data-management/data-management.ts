@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppDatePipe } from '../../core/pipes/app-date';
+import { AuthService } from '../../core/services/auth';
 import { ImportService } from '../../core/services/import';
 import { ExportRange, ExportService } from '../../core/services/export';
 
@@ -17,6 +18,8 @@ export class DataManagementComponent {
     private readonly importService = inject(ImportService);
     private readonly exportService = inject(ExportService);
     private readonly translateService = inject(TranslateService);
+    /** The Schleppkladde import (ticket #81) is for admins only. */
+    public readonly isAdmin = inject(AuthService).isAdmin();
 
     // Import state
     public importFile: File | null = null;
@@ -25,7 +28,7 @@ export class DataManagementComponent {
     public importSuccess = signal(false);
     public importResultMessage = signal('');
     public importError = signal('');
-    public importMode: 'csv' | 'backup' = 'csv';
+    public importMode: 'csv' | 'schleppkladde' | 'backup' = 'csv';
     public isDraggingOverDropzone = signal(false);
 
     // Export state
@@ -70,6 +73,10 @@ export class DataManagementComponent {
         this.importFile = file;
         this.importSuccess.set(false);
         this.importError.set('');
+        if (this.importMode === 'schleppkladde') {
+            this.importPreview.set([]);
+            return;
+        }
         this.importPreview.set([
             ['01.05.2026', '12:00', '12:13', 'D-MVBO', 'Merlin 1200', 'Kienöl, Volkmar', 'Schlepp'],
             ['01.05.2026', '11:18', '11:36', 'D-MVBO', 'Merlin 1200', 'Kienöl, Volkmar', 'Schlepp'],
@@ -98,7 +105,10 @@ export class DataManagementComponent {
 
         this.importLoading.set(true);
         this.importError.set('');
-        this.importService.importMainFlightLog(this.importFile).subscribe({
+        const upload = this.importMode === 'schleppkladde'
+            ? this.importService.importSchleppkladde(this.importFile)
+            : this.importService.importMainFlightLog(this.importFile);
+        upload.subscribe({
             next: result => {
                 this.importLoading.set(false);
                 this.importSuccess.set(true);

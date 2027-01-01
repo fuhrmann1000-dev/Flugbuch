@@ -68,4 +68,15 @@ export class AdminSettingsService {
     public reprint(date: string): Observable<PrintJob[]> {
         return this.httpClient.post<PrintJob[]>(`${API_BASE_URL}/admin/print/jobs`, {}, { params: { date } });
     }
+
+    /** One PDF over a period, every flying day on a new page (ticket #81). */
+    public rangePdf(from: string, to: string, category: 'HG_GS' | 'UL'): Observable<Blob> {
+        return this.httpClient.get(`${API_BASE_URL}/admin/print/range`,
+            { params: { from, to, category }, responseType: 'blob' });
+    }
+
+    /** Sends every flying day of a period to the print computer (ticket #81). */
+    public printRange(from: string, to: string): Observable<PrintJob[]> {
+        return this.httpClient.post<PrintJob[]>(`${API_BASE_URL}/admin/print/jobs/range`, {}, { params: { from, to } });
+    }
 }
