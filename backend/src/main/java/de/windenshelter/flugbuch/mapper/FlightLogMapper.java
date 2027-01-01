@@ -24,6 +24,15 @@ public interface FlightLogMapper {
     @Mapping(target = "amount", source = "betrag")
     @Mapping(target = "remarks", source = "bemerkung")
     @Mapping(target = "flightCount", source = "flugAnzahl")
+    @Mapping(target = "schleppkladdeId", source = "externalId")
+    @Mapping(target = "pilotNumber", source = "pilotNr")
+    @Mapping(target = "winchDriver", source = "windenfahrer")
+    @Mapping(target = "winchDriverNumber", source = "windenfahrerNr")
+    @Mapping(target = "launchDirector", source = "startleiter")
+    @Mapping(target = "launchDirectorNumber", source = "startleiterNr")
+    @Mapping(target = "launchExtra", source = "zusatz")
+    @Mapping(target = "flightProfile", source = "flugprofil")
+    @Mapping(target = "flightProfileId", source = "flugprofilId")
     FlightLogEntryDto toDto(StagingMainFlightLog stagingEintrag);
 
     @Mapping(target = "id", ignore = true)
@@ -43,5 +52,13 @@ public interface FlightLogMapper {
     @Mapping(target = "betrag", source = "amount")
     @Mapping(target = "bemerkung", source = "remarks")
     @Mapping(target = "flugAnzahl", source = "flightCount")
+    @Mapping(target = "pilotNr", source = "pilotNumber")
+    @Mapping(target = "windenfahrer", source = "winchDriver")
+    @Mapping(target = "windenfahrerNr", source = "winchDriverNumber")
+    @Mapping(target = "startleiter", source = "launchDirector")
+    @Mapping(target = "startleiterNr", source = "launchDirectorNumber")
+    @Mapping(target = "zusatz", source = "launchExtra")
+    @Mapping(target = "flugprofil", source = "flightProfile")
+    @Mapping(target = "flugprofilId", source = "flightProfileId")
     StagingMainFlightLog toEntity(FlightLogEntryDto dto);
 }

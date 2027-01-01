@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+  Table of club winch launches from the Schleppkladde (ticket #88), used by the
+  hang glider/paraglider and the combined daily printout for a day that has only
+  winch launches. Styles come from the including template.
+-->
+<table th:fragment="table(day)">
+    <colgroup>
+        <col style="width: 9mm"/>
+        <col style="width: 16mm"/>
+        <col style="width: 16mm"/>
+        <col style="width: 50mm"/>
+        <col style="width: 32mm"/>
+        <col style="width: 28mm"/>
+        <col style="width: 20mm"/>
+        <col style="width: 40mm"/>
+        <col style="width: 40mm"/>
+        <col/>
+    </colgroup>
+    <thead>
+        <tr>
+            <th>Nr.</th>
+            <th>ID</th>
+            <th>Start</th>
+            <th>Pilot</th>
+            <th>Flugprofil</th>
+            <th>Schleppart</th>
+            <th>Winde</th>
+            <th>Windenfahrer</th>
+            <th>Startleiter</th>
+            <th>Zusatz</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr th:each="row, it : ${day.rows}" th:with="w=${row.winch}">
+            <td class="no" th:text="${it.count}">1</td>
+            <td th:text="${w.id}">26800</td>
+            <td class="time" th:text="${w.startTime}">15:22</td>
+            <td>
+                <span class="strong" th:text="${row.pilot}">Erika Musterfrau</span>
+                <span class="small" th:if="${w.pilotNumber != ''}" th:text="${w.pilotNumber}">Nr. 433</span>
+            </td>
+            <td>
+                <span th:text="${w.profile}">GS Tandem</span>
+                <span class="small" th:if="${w.profileId != ''}" th:text="'Profil ' + ${w.profileId}">Profil Nr. 3</span>
+            </td>
+            <td th:text="${w.launchType}">Windenschlepp</td>
+            <td th:text="${w.winch}">GSW 2</td>
+            <td>
+                <span th:text="${w.winchDriver}">Hans Beispiel</span>
+                <span class="small" th:if="${w.winchDriverNumber != ''}" th:text="${w.winchDriverNumber}">Nr. 111</span>
+            </td>
+            <td>
+                <span th:text="${w.launchDirector}">Jonas Probe</span>
+                <span class="small" th:if="${w.launchDirectorNumber != ''}" th:text="${w.launchDirectorNumber}">Nr. 207</span>
+            </td>
+            <td th:text="${w.extra}">Gast</td>
+        </tr>
+    </tbody>
+</table>
+</body>
+</html>

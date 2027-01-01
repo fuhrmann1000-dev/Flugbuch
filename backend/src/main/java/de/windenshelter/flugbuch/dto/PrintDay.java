@@ -23,6 +23,8 @@ public class PrintDay {
     private final boolean showDirector;
     private final boolean showHeight;
     private final boolean showRoute;
+    /** Every flight of the day is a club winch launch: print the Schleppkladde table (ticket #88). */
+    private final boolean winchOnly;
 
     public PrintDay(String subtitle, List<PrintableFlightRow> rows) {
         this.subtitle = subtitle;
@@ -31,5 +33,6 @@ public class PrintDay {
         this.showDirector = rows.stream().anyMatch(r -> !"-".equals(r.getFlightDirector()));
         this.showHeight = rows.stream().anyMatch(r -> !"-".equals(r.getTowHeight()));
         this.showRoute = rows.stream().anyMatch(r -> !"- -> -".equals(r.getRoute()));
+        this.winchOnly = !rows.isEmpty() && rows.stream().allMatch(r -> r.getWinch() != null);
     }
 }

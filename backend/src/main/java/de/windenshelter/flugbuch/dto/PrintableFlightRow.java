@@ -32,4 +32,6 @@ public class PrintableFlightRow {
     private final String amount;
     private final String remarks;
     private final String flightCount;
+    /** Schleppkladde data of a club winch launch (ticket #88), null for every other flight. */
+    private final PrintableWinchLaunch winch;
 }
