@@ -22,6 +22,7 @@ public class PrintDay {
     private final boolean showLanding;
     private final boolean showDirector;
     private final boolean showHeight;
+    private final boolean showRoute;
 
     public PrintDay(String subtitle, List<PrintableFlightRow> rows) {
         this.subtitle = subtitle;
@@ -29,5 +30,6 @@ public class PrintDay {
         this.showLanding = rows.stream().anyMatch(r -> r.getTimeRange().contains(" - "));
         this.showDirector = rows.stream().anyMatch(r -> !"-".equals(r.getFlightDirector()));
         this.showHeight = rows.stream().anyMatch(r -> !"-".equals(r.getTowHeight()));
+        this.showRoute = rows.stream().anyMatch(r -> !"- -> -".equals(r.getRoute()));
     }
 }

@@ -374,7 +374,7 @@
     "RESET": "Auf Server-Konfiguration zurücksetzen",
     "RESET_CONFIRM": "Die in der App gespeicherten Werte löschen und wieder die Server-Konfiguration (.env) verwenden?",
     "PRINT_TITLE": "Tagesausdruck im Flugvorbereitungsraum",
-    "PRINT_ENABLED": "Tagesausdruck aktiv (23:00, getrennt nach UL und Drachen/Gleitschirm, nur an Tagen mit Flügen)",
+    "PRINT_ENABLED": "Tagesausdruck aktiv (23:00, nur an Tagen mit Flügen, alle Flüge zeitlich sortiert auf einem Ausdruck)",
     "PRINT_LAST_SEEN": "Druckrechner zuletzt gesehen",
     "PRINT_NEVER": "noch nie",
     "PRINT_TOKEN_SET": "Token vergeben",
@@ -401,8 +401,9 @@
     "PRINT_GROUP_UL": "UL",
     "PRINT_RANGE_DOWNLOAD": "PDF herunterladen",
     "PRINT_RANGE_SEND": "An Drucker senden",
-    "PRINT_RANGE_HINT": "Jeder Flugtag beginnt auf einer neuen Seite. „An Drucker senden“ legt für jeden Flugtag und jede Gruppe einen Auftrag für den Rechner im Flugvorbereitungsraum an.",
+    "PRINT_RANGE_HINT": "Jeder Flugtag beginnt auf einer neuen Seite. Ab 2027 druckt „An Drucker senden“ pro Flugtag einen gemeinsamen Ausdruck mit allen Flügen, für frühere Tage je einen für UL und für Drachen/Gleitschirm.",
     "PRINT_RANGE_CONFIRM": "Alle Flugtage dieses Zeitraums an den Drucker im Flugvorbereitungsraum senden?",
-    "PRINT_NO_FLIGHTS_RANGE": "In diesem Zeitraum gibt es keine Flüge dieser Gruppe."
+    "PRINT_NO_FLIGHTS_RANGE": "In diesem Zeitraum gibt es keine Flüge dieser Gruppe.",
+    "PRINT_GROUP_ALL": "Alle (zeitlich sortiert)"
   }
 }

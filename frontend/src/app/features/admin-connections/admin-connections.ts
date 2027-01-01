@@ -51,7 +51,7 @@ export class AdminConnectionsComponent implements OnInit {
     public reprintDate = '';
     public rangeFrom = '';
     public rangeTo = '';
-    public rangeCategory: 'HG_GS' | 'UL' = 'HG_GS';
+    public rangeCategory: 'ALL' | 'HG_GS' | 'UL' = 'ALL';
     public readonly printMessage = signal<ConnectionTestResult | null>(null);
     public readonly printBusy = signal(false);
 
@@ -139,7 +139,7 @@ export class AdminConnectionsComponent implements OnInit {
                 const url = URL.createObjectURL(blob);
                 const link = document.createElement('a');
                 link.href = url;
-                link.download = `flugbuch-${this.rangeFrom}-bis-${this.rangeTo}-${this.rangeCategory === 'UL' ? 'ul' : 'hg-gs'}.pdf`;
+                link.download = `flugbuch-${this.rangeFrom}-bis-${this.rangeTo}-${({ ALL: 'alle', UL: 'ul', HG_GS: 'hg-gs' } as const)[this.rangeCategory]}.pdf`;
                 link.click();
                 URL.revokeObjectURL(url);
                 this.printMessage.set(null);

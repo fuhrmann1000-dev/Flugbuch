@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -67,8 +68,9 @@ public class DailyFlightLogPrintService {
 
     /**
      * Creates the day's printouts (ticket #68): one PDF per group that has at
-     * least one flight - UL and hang glider/paraglider separately. A day
-     * without flights produces nothing.
+     * least one flight - UL and hang glider/paraglider separately, or from
+     * {@code print.combined-from} on one PDF with all flights in time order
+     * (ticket #85). A day without flights produces nothing.
      */
     public List<GeneratedPrint> generateDailyPrints(LocalDate date) throws IOException {
         FlightSearchCriteria criteria = new FlightSearchCriteria();
@@ -76,7 +78,13 @@ public class DailyFlightLogPrintService {
         List<FlightLogEntryDto> flights = flightService.findAll(criteria, Pageable.unpaged()).getContent();
 
         Map<PrintCategory, List<FlightLogEntryDto>> byCategory = new EnumMap<>(PrintCategory.class);
-        flights.forEach(f -> byCategory.computeIfAbsent(PrintCategory.of(f), c -> new ArrayList<>()).add(f));
+        if (isCombined(date)) {
+            if (!flights.isEmpty()) {
+                byCategory.put(PrintCategory.ALL, flights.stream().sorted(IN_TIME_ORDER).toList());
+            }
+        } else {
+            flights.forEach(f -> byCategory.computeIfAbsent(PrintCategory.of(f), c -> new ArrayList<>()).add(f));
+        }
 
         Path outputDirectory = Path.of(printProperties.getOutputDirectory());
         Files.createDirectories(outputDirectory);
@@ -98,6 +106,17 @@ public class DailyFlightLogPrintService {
         return prints;
     }
 
+    /** Start time first, flights without one (e.g. flight school imports) at the end of the day. */
+    static final Comparator<FlightLogEntryDto> IN_TIME_ORDER = Comparator
+            .comparing(FlightLogEntryDto::getDate, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(FlightLogEntryDto::getStartTime, Comparator.nullsLast(Comparator.<LocalTime>naturalOrder()));
+
+    /** Whether this day is printed as one printout with all flights (ticket #85). */
+    public boolean isCombined(LocalDate date) {
+        LocalDate from = printProperties.getCombinedFrom();
+        return from != null && !date.isBefore(from);
+    }
+
     /** A printout over a period: the PDF plus how many flying days and flights it holds. */
     public record RangePrint(byte[] pdf, int dayCount, int flightCount) {
     }
@@ -116,8 +135,8 @@ public class DailyFlightLogPrintService {
 
         Map<LocalDate, List<PrintableFlightRow>> byDay = new TreeMap<>();
         int flightCount = 0;
-        for (FlightLogEntryDto flight : flights) {
-            if (PrintCategory.of(flight) == category && flight.getDate() != null) {
+        for (FlightLogEntryDto flight : flights.stream().sorted(IN_TIME_ORDER).toList()) {
+            if (category.includes(flight) && flight.getDate() != null) {
                 byDay.computeIfAbsent(flight.getDate(), d -> new ArrayList<>()).add(toRow(flight));
                 flightCount++;
             }

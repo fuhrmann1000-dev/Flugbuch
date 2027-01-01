@@ -192,6 +192,7 @@
             <label class="ac-inline">{{ 'CONNECTIONS.PRINT_RANGE_TO' | translate }}
                 <input class="pl-search ac-recipient" type="date" [(ngModel)]="rangeTo" name="rangeTo" /></label>
             <select class="pl-search ac-recipient" [(ngModel)]="rangeCategory" name="rangeCategory">
+                <option value="ALL">{{ 'CONNECTIONS.PRINT_GROUP_ALL' | translate }}</option>
                 <option value="HG_GS">{{ 'CONNECTIONS.PRINT_GROUP_HG_GS' | translate }}</option>
                 <option value="UL">{{ 'CONNECTIONS.PRINT_GROUP_UL' | translate }}</option>
             </select>
