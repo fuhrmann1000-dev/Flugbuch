@@ -43,12 +43,13 @@ class FlightLogFtpImportSchedulerTest {
 
     private final FtpFileFetcher ftpFileFetcher = mock(FtpFileFetcher.class);
     private final MainFlightLogImportService importService = mock(MainFlightLogImportService.class);
+    private final SchleppkladdeImportService schleppkladdeService = mock(SchleppkladdeImportService.class);
     private final FtpImportFailureMailService mailService = mock(FtpImportFailureMailService.class);
     private final FtpProperties properties = new FtpProperties();
     private final FtpSettingsProvider provider = mock(FtpSettingsProvider.class);
     private final Clock clock = Clock.fixed(Instant.parse("2027-07-26T21:00:00Z"), ZoneId.of("Europe/Berlin"));
     private final FlightLogFtpImportScheduler scheduler =
-            new FlightLogFtpImportScheduler(ftpFileFetcher, importService, mailService, provider, clock);
+            new FlightLogFtpImportScheduler(ftpFileFetcher, importService, schleppkladdeService, mailService, provider, clock);
 
     @TempDir
     Path tempDir;
@@ -192,5 +193,23 @@ class FlightLogFtpImportSchedulerTest {
 
         assertThatThrownBy(scheduler::runNow).isInstanceOf(FtpDownloadException.class);
         verifyNoInteractions(ftpFileFetcher);
+    }
+
+    @Test
+    void schleppkladdeFormatGoesToTheSchleppkladdeImport() throws Exception {
+        properties.setEnabled(true);
+        Path local = tempDir.resolve("tagesbericht.csv");
+        Files.writeString(local, "\uFEFFID;Vereins-ID;Verein;Startzeitpunkt;Pilot\n1;12;DCB;01.05.2027 10:00;X\n",
+                StandardCharsets.UTF_8);
+        FetchedFile report = new FetchedFile("tagesbericht.csv", "def", local);
+        when(ftpFileFetcher.fetchNewFiles()).thenReturn(List.of(report));
+        when(schleppkladdeService.importFile(any()))
+                .thenReturn(de.windenshelter.flugbuch.dto.ImportResultDto.builder().imported(1).skipped(0).build());
+
+        scheduler.runNow();
+
+        verify(schleppkladdeService).importFile(any());
+        verify(importService, never()).importFromStream(any());
+        verify(ftpFileFetcher).markProcessed(report);
     }
 }
